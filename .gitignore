@@ -1,0 +1,39 @@
+# env files
+.env
+.env.*
+!.env.example
+
+# Airflow - Runtime & Logs
+airflow/logs/
+airflow/plugins/
+airflow/dags/__pycache__/
+airflow/dags/temp_downloads/
+
+# Airflow - Credentials (CRITICAL - DO NOT COMMIT!)
+airflow/.env
+
+# Airflow - Debug files
+airflow/full_logs.txt
+airflow/scheduler_full.txt
+airflow/requirements-full.txt
+
+# Docker volumes
+airflow/postgres-db-volume/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# test/cache
+.pytest_cache/
+.coverage
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/
+
+# Local data directories
+data/
