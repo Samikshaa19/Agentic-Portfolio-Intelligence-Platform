@@ -10,7 +10,14 @@ from typing import Dict, List, Optional, Tuple
 from enum import Enum
 from decimal import Decimal
 import structlog
-
+from app.models.enums import SignalCategory, SignalSource
+from app.services.shared.constants import SIGNAL_MAPPINGS
+from app.models.scoring import (      
+    DimensionMapping,
+    EvidenceScore,
+    SignalContribution,
+    DimensionScore,
+)
 logger = structlog.get_logger()
 
 
@@ -25,82 +32,6 @@ class Dimension(str, Enum):
     CULTURE = "culture"
 
 
-class SignalSource(str, Enum):
-    """CS2 External Signal Categories — values must match Snowflake category column"""
-    TECHNOLOGY_HIRING = "technology_hiring"
-    INNOVATION_ACTIVITY = "innovation_activity"
-    DIGITAL_PRESENCE = "digital_presence"
-    LEADERSHIP_SIGNALS = "leadership_signals"
-    SEC_ITEM_1 = "sec_item_1_business"
-    SEC_ITEM_1A = "sec_item_1a_risk_factors"
-    SEC_ITEM_7 = "sec_item_7_mda"
-    GLASSDOOR_REVIEWS = "glassdoor_reviews"
-    BOARD_COMPOSITION = "board_composition"
-    AI_GOVERNANCE = "ai_governance"
-    USE_CASE_PORTFOLIO = "use_case_portfolio"
-
-
-@dataclass
-class DimensionMapping:
-    """
-    Defines how a signal source contributes to dimensions.
-    
-    Each source has:
-    - ONE primary dimension (highest weight, bold in Table 1)
-    - Multiple secondary dimensions (supporting contributions)
-    """
-    source: SignalSource
-    primary_dimension: Dimension
-    primary_weight: Decimal
-    secondary_mappings: Dict[Dimension, Decimal] = field(default_factory=dict)
-    reliability: Decimal = Decimal("0.85")  # Signal quality factor
-
-
-@dataclass
-class EvidenceScore:
-    """A single signal score with metadata"""
-    source: SignalSource
-    score: Decimal  # 0-100 (raw_score in old version)
-    confidence: Decimal  # 0-1
-    raw_value: str = ""
-    metadata: Dict = field(default_factory=dict)
-
-
-@dataclass
-class SignalContribution:
-    """Documents how a signal contributed to a dimension"""
-    source: SignalSource
-    weight: Decimal
-    signal_score: Decimal
-    weighted_contribution: Decimal
-    is_primary: bool  # True if this is the primary dimension for this signal
-
-
-@dataclass
-class DimensionScore:
-    """Final dimension score with audit trail"""
-    dimension: Dimension
-    score: Decimal  # 0-100
-    confidence: Decimal  # 0-1
-    contributions: List[SignalContribution]
-    total_weight: Decimal
-    method: str  # "weighted_average" or "default"
-    
-    def get_explanation(self) -> str:
-        """Human-readable breakdown"""
-        if self.method == "default":
-            return f"{self.dimension.value}: No signal data → default score 50.0"
-        
-        parts = [f"{self.dimension.value} = "]
-        for contrib in self.contributions:
-            primary_marker = " [PRIMARY]" if contrib.is_primary else ""
-            parts.append(
-                f"{contrib.source.value}({contrib.signal_score:.1f}) × "
-                f"{contrib.weight:.2f}{primary_marker} = {contrib.weighted_contribution:.1f}"
-            )
-        parts.append(f"→ TOTAL: {self.score:.1f}/100")
-        return " + ".join(parts)
-
 
 class EvidenceMapper:
     """
@@ -108,128 +39,7 @@ class EvidenceMapper:
     
     This is PATH A (quantitative) in the Phase 3 scoring architecture.
     """
-    
-  
-    SIGNAL_MAPPINGS: Dict[SignalSource, DimensionMapping] = {
-        SignalSource.TECHNOLOGY_HIRING: DimensionMapping(
-            source=SignalSource.TECHNOLOGY_HIRING,
-            primary_dimension=Dimension.TALENT,  # Bold: 0.70
-            primary_weight=Decimal("0.70"),
-            secondary_mappings={
-                Dimension.TECHNOLOGY_STACK: Decimal("0.20"),
-                Dimension.DATA_INFRASTRUCTURE: Decimal("0.10"),
-            },
-            reliability=Decimal("0.85"),
-        ),
-        
-        SignalSource.INNOVATION_ACTIVITY: DimensionMapping(
-            source=SignalSource.INNOVATION_ACTIVITY,
-            primary_dimension=Dimension.TECHNOLOGY_STACK,  
-            primary_weight=Decimal("0.50"),
-            secondary_mappings={
-                Dimension.USE_CASE_PORTFOLIO: Decimal("0.30"),
-                Dimension.DATA_INFRASTRUCTURE: Decimal("0.20"),
-            },
-            reliability=Decimal("0.80"),
-        ),
-        
-        SignalSource.DIGITAL_PRESENCE: DimensionMapping(
-            source=SignalSource.DIGITAL_PRESENCE,
-            primary_dimension=Dimension.DATA_INFRASTRUCTURE,  
-            primary_weight=Decimal("0.60"),
-            secondary_mappings={
-                Dimension.TECHNOLOGY_STACK: Decimal("0.40"),
-            },
-            reliability=Decimal("0.75"),
-        ),
-        
-        SignalSource.LEADERSHIP_SIGNALS: DimensionMapping(
-            source=SignalSource.LEADERSHIP_SIGNALS,
-            primary_dimension=Dimension.LEADERSHIP,  
-            primary_weight=Decimal("0.60"),
-            secondary_mappings={
-                Dimension.AI_GOVERNANCE: Decimal("0.25"),
-                Dimension.CULTURE: Decimal("0.15"),
-            },
-            reliability=Decimal("0.85"),
-        ),
-
-    SignalSource.SEC_ITEM_1: DimensionMapping(
-        source=SignalSource.SEC_ITEM_1,
-        primary_dimension=Dimension.USE_CASE_PORTFOLIO,  
-        primary_weight=Decimal("0.70"),
-        secondary_mappings={
-            Dimension.TECHNOLOGY_STACK: Decimal("0.30"),
-        },
-        reliability=Decimal("0.90"),
-    ),
-    
-
-    SignalSource.SEC_ITEM_1A: DimensionMapping(
-        source=SignalSource.SEC_ITEM_1A,
-        primary_dimension=Dimension.AI_GOVERNANCE,  
-        primary_weight=Decimal("0.80"),
-        secondary_mappings={
-            Dimension.DATA_INFRASTRUCTURE: Decimal("0.20"),
-        },
-        reliability=Decimal("0.90"),
-    ),
-    
-    SignalSource.SEC_ITEM_7: DimensionMapping(
-        source=SignalSource.SEC_ITEM_7,
-        primary_dimension=Dimension.LEADERSHIP,  
-        primary_weight=Decimal("0.50"),
-        secondary_mappings={
-            Dimension.USE_CASE_PORTFOLIO: Decimal("0.30"),
-            Dimension.DATA_INFRASTRUCTURE: Decimal("0.20"),
-        },
-        reliability=Decimal("0.85"),
-    ),
-        SignalSource.GLASSDOOR_REVIEWS: DimensionMapping(
-        source=SignalSource.GLASSDOOR_REVIEWS,
-        primary_dimension=Dimension.CULTURE,  
-        primary_weight=Decimal("0.80"),
-        secondary_mappings={
-            Dimension.TALENT: Decimal("0.10"),
-            Dimension.LEADERSHIP: Decimal("0.10"),
-        },
-        reliability=Decimal("0.70"),
-    ),
-    
-   
-    SignalSource.BOARD_COMPOSITION: DimensionMapping(
-        source=SignalSource.BOARD_COMPOSITION,
-        primary_dimension=Dimension.AI_GOVERNANCE,
-        primary_weight=Decimal("0.70"),
-        secondary_mappings={
-            Dimension.LEADERSHIP: Decimal("0.30"),
-        },
-        reliability=Decimal("0.85"),
-    ),
-
-    SignalSource.AI_GOVERNANCE: DimensionMapping(
-        source=SignalSource.AI_GOVERNANCE,
-        primary_dimension=Dimension.AI_GOVERNANCE,
-        primary_weight=Decimal("0.70"),
-        secondary_mappings={
-            Dimension.LEADERSHIP: Decimal("0.20"),
-            Dimension.CULTURE: Decimal("0.10"),
-        },
-        reliability=Decimal("0.85"),
-    ),
-
-    SignalSource.USE_CASE_PORTFOLIO: DimensionMapping(
-        source=SignalSource.USE_CASE_PORTFOLIO,
-        primary_dimension=Dimension.USE_CASE_PORTFOLIO,
-        primary_weight=Decimal("0.70"),
-        secondary_mappings={
-            Dimension.TECHNOLOGY_STACK: Decimal("0.20"),
-            Dimension.DATA_INFRASTRUCTURE: Decimal("0.10"),
-        },
-        reliability=Decimal("0.85"),
-    ),
-    }
-    
+     
     DEFAULT_SCORE = Decimal("50.0")
     DEFAULT_CONFIDENCE = Decimal("0.5")
     
@@ -239,7 +49,7 @@ class EvidenceMapper:
     
     def _validate_mappings(self):
         """Verify weights sum to 1.0 for each source"""
-        for source, mapping in self.SIGNAL_MAPPINGS.items():
+        for source, mapping in SIGNAL_MAPPINGS.items():
             total = mapping.primary_weight + sum(mapping.secondary_mappings.values())
             if not (Decimal("0.99") <= total <= Decimal("1.01")):
                 logger.warning(
@@ -269,7 +79,7 @@ class EvidenceMapper:
         )
         
         # Build lookup index
-        signals_by_source: Dict[SignalSource, EvidenceScore] = {
+        signals_by_source: Dict[SignalCategory, EvidenceScore] = {
             score.source: score for score in evidence_scores
         }
         
@@ -303,7 +113,7 @@ class EvidenceMapper:
     def _calculate_dimension_score(
         self,
         dimension: Dimension,
-        signals_by_source: Dict[SignalSource, EvidenceScore]
+        signals_by_source: Dict[SignalCategory, EvidenceScore]
     ) -> DimensionScore:
         """
         Calculate dimension score using primary/secondary weighted contributions.
@@ -322,7 +132,7 @@ class EvidenceMapper:
         confidence_weight = Decimal("0.0")
         
         # Check all signal mappings for contributions to this dimension
-        for source, mapping in self.SIGNAL_MAPPINGS.items():
+        for source, mapping in SIGNAL_MAPPINGS.items():
             if source not in signals_by_source:
                 continue  # Signal not available
             
@@ -472,7 +282,7 @@ class EvidenceMapper:
             
             # Map source string to enum
                 try:
-                    source_enum = SignalSource(source_str)
+                    source_enum = SignalCategory(source_str)
                 except ValueError:
                     logger.warning("unknown_source", source=source_str, ticker=ticker)
                     continue
@@ -504,25 +314,25 @@ def example_usage():
     """Example usage with mock data"""
     evidence_scores = [
         EvidenceScore(
-            source=SignalSource.TECHNOLOGY_HIRING,
+            source=SignalCategory.TECHNOLOGY_HIRING,
             score=Decimal("53.4"),
             confidence=Decimal("0.95"),
             raw_value="31/79 AI jobs",
         ),
         EvidenceScore(
-            source=SignalSource.LEADERSHIP_SIGNALS,
+            source=SignalCategory.LEADERSHIP_SIGNALS,
             score=Decimal("7.5"),
             confidence=Decimal("0.55"),
             raw_value="1 exec",
         ),
         EvidenceScore(
-            source=SignalSource.DIGITAL_PRESENCE,
+            source=SignalCategory.DIGITAL_PRESENCE,
             score=Decimal("0.0"),
             confidence=Decimal("0.50"),
             raw_value="0 tech",
         ),
         EvidenceScore(
-            source=SignalSource.INNOVATION_ACTIVITY,
+            source=SignalCategory.INNOVATION_ACTIVITY,
             score=Decimal("80.0"),
             confidence=Decimal("0.90"),
             raw_value="17 patents",
