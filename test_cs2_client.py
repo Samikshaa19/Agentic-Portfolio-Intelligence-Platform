@@ -21,3 +21,23 @@ async def test():
             print("---")
 
 asyncio.run(test())
+
+import asyncio
+import httpx
+
+async def debug_metadata():
+    async with httpx.AsyncClient(base_url="http://localhost:8000") as client:
+        resp = await client.get(
+            "/api/v1/signals/companies/0c5c7684-48a4-4e3c-8e24-98c96a18f2f0",
+            params={"page": 1, "page_size": 100}
+        )
+        data = resp.json()
+        
+        for item in data["items"]:
+            source = item["source"]
+            meta = item.get("metadata") or {}
+            print(f"\n=== {source} ===")
+            print(f"metadata keys: {list(meta.keys())}")
+            print(f"metadata: {meta}")
+
+asyncio.run(debug_metadata())
