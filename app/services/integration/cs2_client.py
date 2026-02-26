@@ -1,20 +1,32 @@
 """
 CS2 Evidence Collection client for CS4 RAG pipeline.
+File: app/services/integration/cs2_client.py
 
-Verified against your exact enums in app/models/enums.py:
+PURPOSE:
+    Fetches signals from your CS3 API and converts them into CS2Evidence
+    objects ready for ChromaDB indexing and hybrid search.
 
-SignalSource values:
-    linkedin, indeed, LinkedIn_Indeed, glassdoor, company_website,
-    tech_stack_scrape, google_patents, sec_item_1_business,
-    sec_item_1a_risk_factors, sec_item_7_mda, board_composition
+YOUR CS3 ENDPOINTS USED:
+    GET  /api/v1/signals/companies/{company_id}         -> paginated signals
+    GET  /api/v1/signals/companies/{company_id}/summary -> composite scores
+    GET  /api/v1/companies                              -> ticker lookup
 
-SignalCategory values:
-    technology_hiring, innovation_activity, digital_presence,
-    leadership_signals, ai_governance, use_case_portfolio, culture
+YOUR ENUMS (app/models/enums.py):
+    SignalSource:   linkedin, indeed, LinkedIn_Indeed, glassdoor,
+                    company_website, tech_stack_scrape, google_patents,
+                    sec_item_1_business, sec_item_1a_risk_factors,
+                    sec_item_7_mda, board_composition
+    SignalCategory: technology_hiring, innovation_activity, digital_presence,
+                    leadership_signals, ai_governance, use_case_portfolio, culture
+    Dimension:      data_infrastructure, ai_governance, technology_stack,
+                    talent_skills, leadership_vision, use_case_portfolio,
+                    culture_change
 
-Dimension values (for reference, used in DimensionMapper):
-    data_infrastructure, ai_governance, technology_stack,
-    talent_skills, leadership_vision, use_case_portfolio, culture_change
+VERIFIED AGAINST:
+    - app/models/enums.py
+    - app/models/signal.py (ExternalSignal fields)
+    - app/services/signal_service.py (get_signals_for_company response shape)
+    - Actual metadata keys from all 9 signal types for JPM + CAT
 """
 
 from __future__ import annotations
@@ -30,12 +42,13 @@ logger = structlog.get_logger()
 
 
 # ---------------------------------------------------------------------------
-# CS4-spec enums
+# SourceType — CS4-only concept, maps physical source → label for ChromaDB
 # ---------------------------------------------------------------------------
 
 class SourceType(str, Enum):
     """
-    CS4 source type labels.
+    CS4 source type labels for ChromaDB metadata filtering.
+    Not in your CS3 — this is CS4-only.
     Maps from your SignalSource enum (app/models/enums.py).
     """
     SEC_10K_ITEM_1     = "sec_10k_item_1"
@@ -54,87 +67,101 @@ class SourceType(str, Enum):
     @classmethod
     def from_signal_source(cls, source_value: str) -> "SourceType":
         """
-        Map your SignalSource.value → CS4 SourceType.
-        Covers every value in app/models/enums.py SignalSource.
+        Map SignalSource.value → SourceType.
+        Covers all 11 values in your app/models/enums.py SignalSource,
+        plus SignalCategory values as fallback.
+        Note: company_website alone maps to DIGITAL_PRESENCE.
+              When paired with category=leadership_signals, _resolve_source()
+              intercepts it before this method is called.
         """
         _map = {
-            # --- app/models/enums.py SignalSource exact values ---
-            "linkedin":                 cls.JOB_POSTING,        # SignalSource.LINKEDIN
-            "indeed":                   cls.JOB_POSTING,        # SignalSource.INDEED
-            "linkedin_indeed":          cls.JOB_POSTING,        # SignalSource.MULTIPLE
-            "glassdoor":                cls.GLASSDOOR_REVIEW,   # SignalSource.GLASSDOOR
-            "company_website":          cls.DIGITAL_PRESENCE,   # SignalSource.COMPANY_WEBSITE (overridden by _resolve_source for leadership)
-            "tech_stack_scrape":        cls.DIGITAL_PRESENCE,   # SignalSource.TECH_STACK_SCRAPE
-            "google_patents":           cls.PATENT_USPTO,       # SignalSource.GOOGLE_PATENTS
-            "sec_item_1_business":      cls.SEC_10K_ITEM_1,     # SignalSource.SEC_ITEM_1_BUSINESS
-            "sec_item_1a_risk_factors": cls.SEC_10K_ITEM_1A,    # SignalSource.SEC_ITEM_1A_RISK
-            "sec_item_7_mda":           cls.SEC_10K_ITEM_7,     # SignalSource.SEC_ITEM_7_MDA
-            "board_composition":        cls.BOARD_PROXY_DEF14A, # SignalSource.BOARD_COMPOSITION
-            # --- app/models/enums.py SignalCategory values (used as fallback) ---
+            # --- app/models/enums.py SignalSource values ---
+            "linkedin":                 cls.JOB_POSTING,
+            "indeed":                   cls.JOB_POSTING,
+            "linkedin_indeed":          cls.JOB_POSTING,
+            "glassdoor":                cls.GLASSDOOR_REVIEW,
+            "company_website":          cls.LEADERSHIP,          # always leadership pipeline
+            "tech_stack_scrape":        cls.DIGITAL_PRESENCE,
+            "google_patents":           cls.PATENT_USPTO,
+            "sec_item_1_business":      cls.SEC_10K_ITEM_1,
+            "sec_item_1a_risk_factors": cls.SEC_10K_ITEM_1A,
+            "sec_item_7_mda":           cls.SEC_10K_ITEM_7,
+            "board_composition":        cls.BOARD_PROXY_DEF14A,
+            # --- app/models/enums.py SignalCategory values (fallback) ---
             "technology_hiring":        cls.JOB_POSTING,
             "innovation_activity":      cls.PATENT_USPTO,
             "digital_presence":         cls.DIGITAL_PRESENCE,
             "leadership_signals":       cls.LEADERSHIP,
             "ai_governance":            cls.AI_GOVERNANCE,
             "use_case_portfolio":       cls.USE_CASE_PORTFOLIO,
-            "culture":                  cls.GLASSDOOR_REVIEW,   # SignalCategory.CULTURE
+            "culture":                  cls.GLASSDOOR_REVIEW,
         }
         return _map.get(source_value.lower(), cls.UNKNOWN)
 
 
+# ---------------------------------------------------------------------------
+# SignalCategory — exact mirror of your CS3 enum (app/models/enums.py)
+# ---------------------------------------------------------------------------
+
 class SignalCategory(str, Enum):
     """
-    CS4 signal categories.
-    Maps from your SignalCategory enum (app/models/enums.py).
+    Exact mirror of your CS3 SignalCategory enum (app/models/enums.py).
+    Same values, same meaning — no invented names.
+    UNKNOWN added for CS4 safety only, never stored in CS3.
     """
     TECHNOLOGY_HIRING   = "technology_hiring"
     INNOVATION_ACTIVITY = "innovation_activity"
     DIGITAL_PRESENCE    = "digital_presence"
     LEADERSHIP_SIGNALS  = "leadership_signals"
-    CULTURE_SIGNALS     = "culture_signals"
-    GOVERNANCE_SIGNALS  = "governance_signals"
+    AI_GOVERNANCE       = "ai_governance"
+    USE_CASE_PORTFOLIO  = "use_case_portfolio"
+    CULTURE             = "culture"
+    UNKNOWN             = "unknown"
 
     @classmethod
     def from_signal_source(cls, source_value: str) -> "SignalCategory":
         """
-        Derive CS4 SignalCategory from a source value string.
-        Covers every SignalSource and SignalCategory value in app/models/enums.py.
+        Map SignalSource.value → SignalCategory.
+        Uses your exact CS3 SignalCategory values.
         """
         _map = {
-            # --- app/models/enums.py SignalSource exact values ---
+            # --- app/models/enums.py SignalSource values ---
             "linkedin":                 cls.TECHNOLOGY_HIRING,
             "indeed":                   cls.TECHNOLOGY_HIRING,
             "linkedin_indeed":          cls.TECHNOLOGY_HIRING,
-            "glassdoor":                cls.CULTURE_SIGNALS,
-            "company_website":          cls.DIGITAL_PRESENCE,   # overridden for leadership by _resolve_source
+            "glassdoor":                cls.CULTURE,
+            "company_website":          cls.LEADERSHIP_SIGNALS,  # always leadership pipeline
             "tech_stack_scrape":        cls.DIGITAL_PRESENCE,
             "google_patents":           cls.INNOVATION_ACTIVITY,
-            "sec_item_1_business":      cls.DIGITAL_PRESENCE,
-            "sec_item_1a_risk_factors": cls.GOVERNANCE_SIGNALS,
+            "sec_item_1_business":      cls.USE_CASE_PORTFOLIO,
+            "sec_item_1a_risk_factors": cls.AI_GOVERNANCE,
             "sec_item_7_mda":           cls.LEADERSHIP_SIGNALS,
-            "board_composition":        cls.GOVERNANCE_SIGNALS,
-            # --- app/models/enums.py SignalCategory exact values ---
+            "board_composition":        cls.AI_GOVERNANCE,
+            # --- app/models/enums.py SignalCategory values (fallback) ---
             "technology_hiring":        cls.TECHNOLOGY_HIRING,
             "innovation_activity":      cls.INNOVATION_ACTIVITY,
             "digital_presence":         cls.DIGITAL_PRESENCE,
             "leadership_signals":       cls.LEADERSHIP_SIGNALS,
-            "ai_governance":            cls.GOVERNANCE_SIGNALS,
-            "use_case_portfolio":       cls.INNOVATION_ACTIVITY,
-            "culture":                  cls.CULTURE_SIGNALS,    # SignalCategory.CULTURE
+            "ai_governance":            cls.AI_GOVERNANCE,
+            "use_case_portfolio":       cls.USE_CASE_PORTFOLIO,
+            "culture":                  cls.CULTURE,
         }
-        return _map.get(source_value.lower(), cls.DIGITAL_PRESENCE)
+        return _map.get(source_value.lower(), cls.UNKNOWN)
 
 
 # ---------------------------------------------------------------------------
-# CS2Evidence dataclass
+# Dataclasses
 # ---------------------------------------------------------------------------
 
 @dataclass
 class ExtractedEntity:
-    """Structured entity pulled from signal metadata."""
-    entity_type: str
+    """
+    Structured entity pulled from signal metadata.
+    Used by the justification generator for keyword matching.
+    """
+    entity_type: str       # "ai_skill", "sec_keyword", "patent_category", etc.
     text: str
-    confidence: float
+    confidence: float      # 0-1
     attributes: Dict[str, Any] = field(default_factory=dict)
 
 
@@ -143,71 +170,72 @@ class CS2Evidence:
     """
     Single evidence item in CS4-spec format.
     Built from your ExternalSignal (app/models/signal.py).
+
+    Key fields:
+        content     — rich text paragraph for ChromaDB embedding
+        source_type — CS4 physical source label (for filtering)
+        signal_category — matches your CS3 SignalCategory exactly
+        extracted_entities — structured facts for keyword matching
     """
     evidence_id: str
     company_id: str
     source_type: SourceType
     signal_category: SignalCategory
-    content: str                        # paragraph for ChromaDB embedding
+    content: str
     extracted_at: datetime
-    confidence: float                   # 0-1
+    confidence: float
 
     fiscal_year: Optional[int] = None
     source_url: Optional[str] = None
-    page_number: Optional[int] = None
     raw_value: Optional[str] = None
     normalized_score: Optional[float] = None
-
     extracted_entities: List[ExtractedEntity] = field(default_factory=list)
     indexed_in_cs4: bool = False
     indexed_at: Optional[datetime] = None
 
 
 # ---------------------------------------------------------------------------
-# Translation helpers
+# Internal helpers
 # ---------------------------------------------------------------------------
 
 def _resolve_source(signal: Dict[str, Any]) -> str:
     """
-    Pick the best source identifier from an ExternalSignal API dict.
-
-    Special case: your leadership pipeline (LeadershipSignalCollector) stores
-    signals with source='company_website' but category='leadership_signals'.
-    When source='company_website' we defer to category to get the right mapping.
-
-    For all other sources, source is more specific than category so we prefer it.
-    Falls back to category if source doesn't resolve.
+    Pick the best source identifier from an ExternalSignal dict.
+    Prefers source field. Falls back to category if source is unknown.
+    company_website is no longer ambiguous — it always means leadership.
     """
     source_val   = signal.get("source", "unknown")
     category_val = signal.get("category", "unknown")
 
-    # company_website is ambiguous — leadership pipeline uses it too
-    if source_val.lower() == "company_website":
-        return category_val
-
-    # source resolves cleanly
     if SourceType.from_signal_source(source_val) != SourceType.UNKNOWN:
         return source_val
 
-    # source unknown — fall back to category
     return category_val
 
 
 def _build_content(signal: Dict[str, Any]) -> str:
     """
     Build a rich human-readable paragraph from an ExternalSignal dict.
+    This text gets embedded into ChromaDB for semantic search.
 
-    Metadata field names verified against your actual pipeline outputs:
-      JobSignalCollector      -> total_jobs, ai_jobs, ai_job_ratio, skills_found
-      PatentSignalCollector   -> ai_patents, recent_ai_patents, ai_categories, assignee
-      SECItem1Analyzer        -> matched_keywords, use_case_score
-      SECItem1AAnalyzer       -> matched_keywords, ai_risk_score
-      SECItem7Analyzer        -> matched_keywords, ai_strategy_score
-      LeadershipCollector     -> executives_found, ai_strategy_statements
-      GlassdoorCollector      -> review_count, avg_rating,
-                                 positive_keywords_found, negative_keywords_found
-      BoardAnalyzer           -> total_board_members, ai_board_members, matched_keywords
-      TechSignalCollector     -> technologies_found
+    Metadata field names verified against actual pipeline outputs:
+        JobSignalCollector    -> total_jobs, ai_jobs, ai_ratio, skills_found
+        PatentSignalCollector -> ai_patent_count, recent_ai_patents,
+                                 ai_categories, assignee, keyword_matches
+        SECItem1Analyzer      -> keywords_matched (dict), section,
+                                 total_keywords_found
+        SECItem1AAnalyzer     -> keywords_matched (dict), section,
+                                 total_keywords_found
+        SECItem7Analyzer      -> keywords_matched (dict), section,
+                                 total_keywords_found
+        LeadershipCollector   -> executives_analyzed, ai_executives,
+                                 tier, website_score, executive_details
+        GlassdoorCollector    -> review_count, avg_rating,
+                                 positive_keywords, negative_keywords
+        BoardAnalyzer         -> total_board_members, ai_experts,
+                                 score_breakdown, board_member_details
+        TechSignalCollector   -> ai_technologies (list of dicts),
+                                 categories_found
     """
     resolved    = _resolve_source(signal)
     source_type = SourceType.from_signal_source(resolved)
@@ -221,10 +249,11 @@ def _build_content(signal: Dict[str, Any]) -> str:
     if raw_value:
         lines.append(f"Observation: {raw_value}.")
 
+    # Job posting (linkedin / indeed / LinkedIn_Indeed)
     if source_type == SourceType.JOB_POSTING:
         total   = meta.get("total_jobs", meta.get("total_postings", ""))
-        ai_jobs = meta.get("ai_jobs", meta.get("ai_job_count", ""))
-        ratio   = meta.get("ai_job_ratio", meta.get("ai_ratio", ""))
+        ai_jobs = meta.get("ai_jobs", "")
+        ratio   = meta.get("ai_ratio", meta.get("ai_job_ratio", ""))
         skills  = meta.get("skills_found", meta.get("top_skills", []))
         if total:
             lines.append(f"Total job postings analyzed: {total}.")
@@ -238,9 +267,10 @@ def _build_content(signal: Dict[str, Any]) -> str:
         if skills:
             lines.append(f"Skills identified: {', '.join(str(s) for s in skills[:10])}.")
 
+    # Patent (google_patents)
     elif source_type == SourceType.PATENT_USPTO:
         assignee   = meta.get("assignee", "")
-        ai_patents = meta.get("ai_patents", meta.get("ai_patents_count", ""))
+        ai_patents = meta.get("ai_patent_count", meta.get("ai_patents", ""))
         recent     = meta.get("recent_ai_patents", "")
         categories = meta.get("ai_categories", [])
         if assignee:
@@ -252,39 +282,30 @@ def _build_content(signal: Dict[str, Any]) -> str:
         if categories:
             lines.append(f"AI patent categories: {', '.join(categories)}.")
 
+    # SEC signals (sec_item_1_business / sec_item_1a_risk_factors / sec_item_7_mda)
+    # actual key is keywords_matched (dict of category -> [kw list])
     elif source_type in (
         SourceType.SEC_10K_ITEM_1,
         SourceType.SEC_10K_ITEM_1A,
         SourceType.SEC_10K_ITEM_7,
     ):
-        # actual key is keywords_matched (dict), not matched_keywords (list)
-        keywords_matched = meta.get("keywords_matched", {})
-        all_keywords = [kw for kws in keywords_matched.values() for kw in kws]
-        total_found = meta.get("total_keywords_found", "")
-        section = meta.get("section", "")
+        keywords_matched  = meta.get("keywords_matched", {})
+        all_kws           = [kw for kws in keywords_matched.values() for kw in kws]
+        total_found       = meta.get("total_keywords_found", "")
+        section           = meta.get("section", "")
         if section:
             lines.append(f"Section: {section}.")
-        if all_keywords:
-            lines.append(f"AI keywords matched: {', '.join(str(k) for k in all_keywords[:15])}.")
+        if all_kws:
+            lines.append(f"AI keywords matched: {', '.join(str(k) for k in all_kws[:15])}.")
         if total_found:
             lines.append(f"Total keywords found: {total_found}.")
 
-    elif source_type == SourceType.LEADERSHIP:
-        executives = meta.get("executives_found", meta.get("executive_count", ""))
-        ai_execs   = meta.get("ai_background_executives", "")
-        strategy   = meta.get("ai_strategy_statements", [])
-        if executives:
-            lines.append(f"Executives profiled: {executives}.")
-        if ai_execs:
-            lines.append(f"Executives with AI background: {ai_execs}.")
-        if strategy:
-            lines.append(f"AI strategy statements found: {len(strategy)}.")
-
+    # Glassdoor (glassdoor)
     elif source_type == SourceType.GLASSDOOR_REVIEW:
         reviews = meta.get("review_count", "")
         rating  = meta.get("avg_rating", "")
-        pos_kw  = meta.get("positive_keywords_found", meta.get("positive_keywords", []))
-        neg_kw  = meta.get("negative_keywords_found", meta.get("negative_keywords", []))
+        pos_kw  = meta.get("positive_keywords", meta.get("positive_keywords_found", []))
+        neg_kw  = meta.get("negative_keywords", meta.get("negative_keywords_found", []))
         if reviews:
             lines.append(f"Employee reviews analyzed: {reviews}.")
         if rating:
@@ -294,10 +315,15 @@ def _build_content(signal: Dict[str, Any]) -> str:
         if neg_kw:
             lines.append(f"Negative culture signals: {', '.join(str(k) for k in neg_kw[:5])}.")
 
+    # Board proxy (board_composition)
     elif source_type == SourceType.BOARD_PROXY_DEF14A:
         total_mem  = meta.get("total_board_members", "")
-        ai_members = meta.get("ai_board_members", meta.get("tech_board_members", ""))
-        keywords   = meta.get("matched_keywords", [])
+        ai_members = meta.get("tech_expertise_count", meta.get("ai_board_members", ""))
+        keywords   = [
+            kw
+            for m in meta.get("board_member_details", [])
+            for kw in m.get("ai_keywords_found", [])
+        ]
         if total_mem:
             lines.append(f"Board members analyzed: {total_mem}.")
         if ai_members:
@@ -305,10 +331,30 @@ def _build_content(signal: Dict[str, Any]) -> str:
         if keywords:
             lines.append(f"Governance keywords matched: {', '.join(str(k) for k in keywords[:10])}.")
 
+    # Tech stack (tech_stack_scrape)
     elif source_type == SourceType.DIGITAL_PRESENCE:
-        techs = meta.get("technologies_found", meta.get("tech_stack", []))
+        techs = meta.get("ai_technologies", [])
+        cats  = meta.get("categories_found", [])
         if techs:
-            lines.append(f"Technologies detected: {', '.join(str(t) for t in techs[:10])}.")
+            names = [t.get("name", str(t)) for t in techs]
+            lines.append(f"AI technologies detected: {', '.join(names[:10])}.")
+        if cats:
+            lines.append(f"Technology categories: {', '.join(cats)}.")
+
+    # Leadership (company_website + category=leadership_signals)
+    elif source_type == SourceType.LEADERSHIP:
+        executives = meta.get("executives_analyzed", "")
+        ai_execs   = meta.get("ai_executives", "")
+        tier       = meta.get("tier", "")
+        website_score = meta.get("website_score", "")
+        if executives:
+            lines.append(f"Executives profiled: {executives}.")
+        if ai_execs != "":
+            lines.append(f"Executives with AI relevance: {ai_execs}.")
+        if tier:
+            lines.append(f"Leadership tier: {tier}.")
+        if website_score != "":
+            lines.append(f"Leadership website score: {website_score}.")
 
     lines.append(f"Signal score: {score:.1f}/100.")
     return " ".join(lines)
@@ -317,12 +363,12 @@ def _build_content(signal: Dict[str, Any]) -> str:
 def _extract_entities(resolved_source: str, meta: Dict[str, Any]) -> List[ExtractedEntity]:
     """
     Pull structured entities from signal metadata.
-    Field names verified against actual metadata output from debug run.
+    Field names verified against actual Snowflake metadata for JPM + CAT.
     """
     entities: List[ExtractedEntity] = []
     source_type = SourceType.from_signal_source(resolved_source)
 
-    # --- Score components (present in most signals) ---
+    # Score components — present across most signal types
     for component, val in (
         meta.get("component_scores", meta.get("score_breakdown", {})) or {}
     ).items():
@@ -333,24 +379,20 @@ def _extract_entities(resolved_source: str, meta: Dict[str, Any]) -> List[Extrac
             attributes={"value": float(val) if val is not None else 0.0},
         ))
 
-    # --- Job posting (LinkedIn_Indeed) ---
-    # actual keys: skills_found, top_skills, ai_jobs, total_jobs, ai_ratio
+    # Job posting → skills
     if source_type == SourceType.JOB_POSTING:
         for skill in meta.get("skills_found", []):
             entities.append(ExtractedEntity(
                 entity_type="ai_skill", text=str(skill), confidence=0.9
             ))
 
-    # --- SEC signals (Item 1, 1A, 7) ---
-    # actual key: keywords_matched (dict of category -> [kw list])
-    # NOT matched_keywords — that was wrong
+    # SEC signals → keywords_matched (dict of category -> [kw list])
     elif source_type in (
         SourceType.SEC_10K_ITEM_1,
         SourceType.SEC_10K_ITEM_1A,
         SourceType.SEC_10K_ITEM_7,
     ):
-        keywords_matched = meta.get("keywords_matched", {})
-        for category, kw_list in keywords_matched.items():
+        for category, kw_list in (meta.get("keywords_matched", {}) or {}).items():
             for kw in kw_list:
                 entities.append(ExtractedEntity(
                     entity_type="sec_keyword",
@@ -359,8 +401,7 @@ def _extract_entities(resolved_source: str, meta: Dict[str, Any]) -> List[Extrac
                     attributes={"category": category},
                 ))
 
-    # --- Patent (google_patents) ---
-    # actual keys: ai_categories, ai_patent_count, keyword_matches
+    # Patent → categories + keyword_matches
     elif source_type == SourceType.PATENT_USPTO:
         for cat in meta.get("ai_categories", []):
             entities.append(ExtractedEntity(
@@ -375,8 +416,7 @@ def _extract_entities(resolved_source: str, meta: Dict[str, Any]) -> List[Extrac
                     attributes={"category": kw_cat},
                 ))
 
-    # --- Glassdoor ---
-    # actual keys: positive_keywords, negative_keywords (NOT _found suffix)
+    # Glassdoor → positive/negative keywords
     elif source_type == SourceType.GLASSDOOR_REVIEW:
         for kw in meta.get("positive_keywords", meta.get("positive_keywords_found", [])):
             entities.append(ExtractedEntity(
@@ -387,8 +427,7 @@ def _extract_entities(resolved_source: str, meta: Dict[str, Any]) -> List[Extrac
                 entity_type="culture_negative", text=str(kw), confidence=0.8
             ))
 
-    # --- Board proxy (board_composition) ---
-    # actual keys: board_member_details, ai_experts, score_breakdown
+    # Board proxy → ai_keywords_found per member + ai_experts
     elif source_type == SourceType.BOARD_PROXY_DEF14A:
         for member in (meta.get("board_member_details", []) or []):
             for kw in member.get("ai_keywords_found", []):
@@ -403,8 +442,7 @@ def _extract_entities(resolved_source: str, meta: Dict[str, Any]) -> List[Extrac
                 entity_type="ai_board_member", text=str(expert), confidence=0.95
             ))
 
-    # --- Tech stack (tech_stack_scrape) ---
-    # actual key: ai_technologies (list of dicts with name, category, confidence)
+    # Tech stack → ai_technologies list of dicts
     elif source_type == SourceType.DIGITAL_PRESENCE:
         for tech in (meta.get("ai_technologies", []) or []):
             entities.append(ExtractedEntity(
@@ -414,8 +452,7 @@ def _extract_entities(resolved_source: str, meta: Dict[str, Any]) -> List[Extrac
                 attributes={"category": tech.get("category", "")},
             ))
 
-    # --- Leadership (company_website + category=leadership_signals) ---
-    # actual keys: executive_details (list), ai_executives (count)
+    # Leadership → only AI-relevant executives (is_ai_relevant=True)
     elif source_type == SourceType.LEADERSHIP:
         for exec_detail in (meta.get("executive_details", []) or []):
             if exec_detail.get("is_ai_relevant"):
@@ -432,13 +469,12 @@ def _extract_entities(resolved_source: str, meta: Dict[str, Any]) -> List[Extrac
 def _signal_to_evidence(signal: Dict[str, Any]) -> CS2Evidence:
     """
     Convert one ExternalSignal API response dict → CS2Evidence.
-    Field names verified against app/models/signal.py ExternalSignal
-    and get_signals_for_company() in app/services/signal_service.py.
+    Field names match app/models/signal.py ExternalSignal exactly.
     """
     meta     = signal.get("metadata") or {}
     resolved = _resolve_source(signal)
 
-    # Fiscal year: explicit metadata field first, fall back to signal_date year
+    # Fiscal year: metadata first, fall back to signal_date year
     fiscal_year: Optional[int] = meta.get("fiscal_year") or meta.get("year")
     if fiscal_year is None:
         sig_date_str = signal.get("signal_date", "")
@@ -450,7 +486,7 @@ def _signal_to_evidence(signal: Dict[str, Any]) -> CS2Evidence:
             except (ValueError, AttributeError):
                 pass
 
-    # extracted_at: created_at preferred (storage time), fall back to signal_date
+    # extracted_at: created_at preferred, fall back to signal_date
     extracted_at_str = signal.get("created_at", signal.get("signal_date", ""))
     try:
         extracted_at = datetime.fromisoformat(
@@ -482,16 +518,25 @@ def _signal_to_evidence(signal: Dict[str, Any]) -> CS2Evidence:
 class CS2Client:
     """
     CS2 Evidence Collection client.
-    Fetches signals from your CS3 API and returns deduplicated CS2Evidence
-    objects ready for ChromaDB indexing.
+
+    Fetches signals from your CS3 API, translates them into CS2Evidence
+    objects, and deduplicates before returning.
 
     Usage:
         async with CS2Client() as client:
+            # by UUID
             evidence = await client.get_evidence("0c5c7684-...")
+            # by ticker
             evidence = await client.get_evidence_by_ticker("JPM")
     """
 
     def __init__(self, base_url: str = "http://localhost:8000"):
+        """
+        Args:
+            base_url: Your CS3 FastAPI URL.
+                      Local:  "http://localhost:8000"
+                      Render: "https://pe-orgair-api.onrender.com"
+        """
         self.base_url = base_url.rstrip("/")
         self._client: Optional[httpx.AsyncClient] = None
 
@@ -525,8 +570,16 @@ class CS2Client:
         page_size: int = 100,
     ) -> List[CS2Evidence]:
         """
-        Fetch all evidence for a company from GET /api/v1/signals/companies/{company_id}.
+        Fetch all evidence for a company.
+        Hits: GET /api/v1/signals/companies/{company_id}
         Handles pagination and deduplication automatically.
+
+        Args:
+            company_id:        Company UUID string
+            source_types:      Optional filter by CS4 SourceType
+            signal_categories: Optional filter by SignalCategory
+            min_confidence:    Drop items below this threshold (0-1)
+            page_size:         Items per page, max 100
         """
         all_evidence: List[CS2Evidence] = []
         page = 1
@@ -540,7 +593,7 @@ class CS2Client:
                 resp.raise_for_status()
             except httpx.HTTPStatusError as e:
                 logger.error(
-                    "cs2_fetch_http_error",
+                    "cs2_fetch_error",
                     company_id=company_id,
                     status=e.response.status_code,
                     detail=e.response.text[:300],
@@ -571,12 +624,11 @@ class CS2Client:
                 break
             page += 1
 
-        # Deduplicate — your Snowflake table can have duplicate signals if
-        # collection pipelines ran multiple times (confirmed: 4x Glassdoor for JPM).
-        # Dedup by (source_type + raw_value) fingerprint since duplicate rows
-        # have different UUIDs but identical content.
-        seen_ids: set = set()
-        seen_content: set = set()
+        # Deduplicate by (source_type + raw_value) fingerprint.
+        # Confirmed necessary: JPM has 4 duplicate Glassdoor rows with
+        # different UUIDs but identical content.
+        seen_ids: set      = set()
+        seen_content: set  = set()
         unique_evidence: List[CS2Evidence] = []
 
         for e in all_evidence:
@@ -609,16 +661,22 @@ class CS2Client:
         ticker: str,
         **kwargs,
     ) -> List[CS2Evidence]:
-        """Look up company_id by ticker then fetch evidence."""
+        """
+        Look up company_id by ticker, then fetch evidence.
+        Hits: GET /api/v1/companies?page_size=100
+        """
         company_id = await self._resolve_ticker(ticker)
         return await self.get_evidence(company_id=company_id, **kwargs)
 
     async def get_signal_summary(self, company_id: str) -> Dict[str, Any]:
         """
-        Fetch CompanySignalSummary from GET /api/v1/signals/companies/{company_id}/summary.
-        Returns: technology_hiring_score, innovation_activity_score,
-                 digital_presence_score, leadership_signals_score,
-                 composite_score, signal_count, last_updated
+        Fetch CompanySignalSummary.
+        Hits: GET /api/v1/signals/companies/{company_id}/summary
+
+        Returns dict with:
+            technology_hiring_score, innovation_activity_score,
+            digital_presence_score, leadership_signals_score,
+            composite_score, signal_count, last_updated
         """
         resp = await self._http.get(
             f"/api/v1/signals/companies/{company_id}/summary"
@@ -629,12 +687,12 @@ class CS2Client:
     async def mark_indexed(self, evidence_items: List[CS2Evidence]) -> int:
         """
         Mark evidence as indexed in CS4.
-        CS3 has no dedicated /mark-indexed endpoint so we track locally.
+        Tracked locally — CS3 has no dedicated /mark-indexed endpoint.
         """
         count = 0
         for ev in evidence_items:
             ev.indexed_in_cs4 = True
-            ev.indexed_at = datetime.utcnow()
+            ev.indexed_at     = datetime.utcnow()
             count += 1
         logger.info("cs2_marked_indexed", count=count)
         return count
