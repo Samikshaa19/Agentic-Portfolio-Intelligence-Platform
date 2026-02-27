@@ -1,9 +1,19 @@
+"""
+Unit tests for CS2 client mapping functions.
+Verified against actual cs2_client.py implementation.
+Run: python test_cs2_mappings.py
+"""
 import sys
 sys.path.insert(0, ".")
 
-from app.services.retrieval.dimension_mapper import SOURCE_TO_CATEGORY, get_category_for_source
-from app.models.enums import SignalCategory
-from app.services.integration.cs2_client import SourceType
+from app.services.integration.cs2_client import (
+    SourceType,
+    _resolve_source,
+    _SIGNAL_SOURCE_TO_SOURCE_TYPE,
+    _SOURCE_TO_SIGNAL_LOOKUP,
+)
+from app.models.enums import SignalCategory, SignalSource
+from app.services.shared.constants import SOURCE_TO_SIGNAL
 
 passed = 0
 failed = 0
@@ -20,85 +30,93 @@ def check(label: str, condition: bool, detail: str = "") -> None:
 
 
 # ---------------------------------------------------------------------------
-# Test 1: Every SourceType except UNKNOWN is mapped
+# Test 1: _SOURCE_TO_SIGNAL_LOOKUP covers all SignalSource values
 # ---------------------------------------------------------------------------
 print("\n" + "-" * 70)
-print("Test 1: All SourceTypes are mapped")
+print("Test 1: SOURCE_TO_SIGNAL covers all SignalSource values")
 print("-" * 70)
 
-for source_type in SourceType:
-    if source_type == SourceType.UNKNOWN:
-        continue
-    check(f"{source_type.value} is mapped", source_type in SOURCE_TO_CATEGORY)
+for source in SignalSource:
+    check(
+        f"{source.value} in SOURCE_TO_SIGNAL",
+        source.value.lower() in _SOURCE_TO_SIGNAL_LOOKUP or
+        source.value in SOURCE_TO_SIGNAL,
+    )
 
 
 # ---------------------------------------------------------------------------
-# Test 2: Each source maps to the correct SignalCategory
+# Test 2: _SIGNAL_SOURCE_TO_SOURCE_TYPE covers all SignalSource values
 # ---------------------------------------------------------------------------
 print("\n" + "-" * 70)
-print("Test 2: Correct SignalCategory per SourceType")
+print("Test 2: _SIGNAL_SOURCE_TO_SOURCE_TYPE covers all SignalSource values")
 print("-" * 70)
 
-expected = {
-    SourceType.JOB_POSTING:        SignalCategory.TECHNOLOGY_HIRING,
-    SourceType.PATENT_USPTO:       SignalCategory.INNOVATION_ACTIVITY,
-    SourceType.DIGITAL_PRESENCE:   SignalCategory.DIGITAL_PRESENCE,
-    SourceType.SEC_10K_ITEM_1:     SignalCategory.USE_CASE_PORTFOLIO,
-    SourceType.SEC_10K_ITEM_1A:    SignalCategory.AI_GOVERNANCE,
-    SourceType.SEC_10K_ITEM_7:     SignalCategory.LEADERSHIP_SIGNALS,
-    SourceType.GLASSDOOR_REVIEW:   SignalCategory.CULTURE,
-    SourceType.BOARD_PROXY_DEF14A: SignalCategory.AI_GOVERNANCE,
-    SourceType.LEADERSHIP:         SignalCategory.LEADERSHIP_SIGNALS,
-    SourceType.AI_GOVERNANCE:      SignalCategory.AI_GOVERNANCE,
-    SourceType.USE_CASE_PORTFOLIO: SignalCategory.USE_CASE_PORTFOLIO,
+for source in SignalSource:
+    check(
+        f"{source.value} maps to a SourceType",
+        source in _SIGNAL_SOURCE_TO_SOURCE_TYPE,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Test 3: SourceType.from_signal_source maps every SignalSource correctly
+# ---------------------------------------------------------------------------
+print("\n" + "-" * 70)
+print("Test 3: SourceType.from_signal_source() per SignalSource value")
+print("-" * 70)
+
+expected_source_types = {
+    "linkedin":                 SourceType.JOB_POSTING,
+    "indeed":                   SourceType.JOB_POSTING,
+    "LinkedIn_Indeed":          SourceType.JOB_POSTING,
+    "glassdoor":                SourceType.GLASSDOOR_REVIEW,
+    "company_website":          SourceType.LEADERSHIP,
+    "tech_stack_scrape":        SourceType.DIGITAL_PRESENCE,
+    "google_patents":           SourceType.PATENT_USPTO,
+    "sec_item_1_business":      SourceType.SEC_10K_ITEM_1,
+    "sec_item_1a_risk_factors": SourceType.SEC_10K_ITEM_1A,
+    "sec_item_7_mda":           SourceType.SEC_10K_ITEM_7,
+    "board_composition":        SourceType.BOARD_PROXY_DEF14A,
 }
 
-for source_type, expected_cat in expected.items():
-    got = get_category_for_source(source_type)
+for source_val, expected in expected_source_types.items():
+    got = SourceType.from_signal_source(source_val)
     check(
-        f"{source_type.value} -> {expected_cat.value}",
-        got == expected_cat,
+        f"{source_val} -> {expected.value}",
+        got == expected,
         f"got {got.value}",
     )
 
 
 # ---------------------------------------------------------------------------
-# Test 3: Both governance sources map to AI_GOVERNANCE
+# Test 4: Unknown source returns UNKNOWN
 # ---------------------------------------------------------------------------
 print("\n" + "-" * 70)
-print("Test 3: Governance sources")
+print("Test 4: Unknown source returns UNKNOWN")
 print("-" * 70)
 
-check("sec_10k_item_1a -> ai_governance",
-      get_category_for_source(SourceType.SEC_10K_ITEM_1A) == SignalCategory.AI_GOVERNANCE)
-check("board_proxy_def14a -> ai_governance",
-      get_category_for_source(SourceType.BOARD_PROXY_DEF14A) == SignalCategory.AI_GOVERNANCE)
+got = SourceType.from_signal_source("something_random")
+check("unknown value -> UNKNOWN", got == SourceType.UNKNOWN, f"got {got.value}")
+
+got = SourceType.from_signal_source("")
+check("empty string -> UNKNOWN", got == SourceType.UNKNOWN, f"got {got.value}")
 
 
 # ---------------------------------------------------------------------------
-# Test 4: Both leadership sources map to LEADERSHIP_SIGNALS
+# Test 5: _resolve_source returns source field directly
 # ---------------------------------------------------------------------------
 print("\n" + "-" * 70)
-print("Test 4: Leadership sources")
+print("Test 5: _resolve_source()")
 print("-" * 70)
 
-check("sec_10k_item_7 -> leadership_signals",
-      get_category_for_source(SourceType.SEC_10K_ITEM_7) == SignalCategory.LEADERSHIP_SIGNALS)
-check("leadership_signals -> leadership_signals",
-      get_category_for_source(SourceType.LEADERSHIP) == SignalCategory.LEADERSHIP_SIGNALS)
+check("returns source field",
+      _resolve_source({"source": "google_patents", "category": "innovation_activity"}) == "google_patents")
 
+check("returns source for company_website",
+      _resolve_source({"source": "company_website", "category": "leadership_signals"}) == "company_website")
 
-# ---------------------------------------------------------------------------
-# Test 5: Unknown source fallback
-# ---------------------------------------------------------------------------
-print("\n" + "-" * 70)
-print("Test 5: Unknown source fallback")
-print("-" * 70)
-
-got = get_category_for_source(SourceType.UNKNOWN)
-check("UNKNOWN falls back to DIGITAL_PRESENCE",
-      got == SignalCategory.DIGITAL_PRESENCE,
-      f"got {got.value}")
+check("returns unknown when source missing",
+      _resolve_source({"category": "technology_hiring"}) == "unknown")
 
 
 # ---------------------------------------------------------------------------
