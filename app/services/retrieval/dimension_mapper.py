@@ -57,12 +57,12 @@ def get_category_for_source(source_type: SourceType) -> SignalCategory:
 
 
 # ===========================================================================
-# MEMBER A — Weights dict (SignalCategory → {Dimension: weight})
+# 
 #
 # Built from SIGNAL_MAPPINGS in app/services/shared/constants.py
 # which mirrors CS3 Task 5.0a Signal-to-Dimension Mapping Matrix.
 #
-# Rather than duplicating the weights, we derive them from the
+# Rather than duplicating the weights, I derive them from the
 # shared constants so there is ONE source of truth.
 # ===========================================================================
 
@@ -89,7 +89,7 @@ def _build_weights_dict() -> Dict[SignalCategory, Dict[Dimension, float]]:
         weights[signal_category] = dim_weights
 
     # Fill in signal categories not in SIGNAL_MAPPINGS
-    # Source: CS3 Task 5.0a Signal-to-Dimension Mapping Matrix
+
     _missing: Dict[SignalCategory, Dict[Dimension, float]] = {
         SignalCategory.TECHNOLOGY_HIRING: {
             Dimension.TALENT:           0.70,
@@ -125,7 +125,7 @@ def _build_weights_dict() -> Dict[SignalCategory, Dict[Dimension, float]]:
     return weights
 
 
-# The weights dict — Member A's core contribution
+
 # {SignalCategory → {Dimension → weight}}  weights sum to 1.0 per category
 SIGNAL_TO_DIMENSION_WEIGHTS: Dict[SignalCategory, Dict[Dimension, float]] = (
     _build_weights_dict()
@@ -181,7 +181,7 @@ def get_weights_for_sector(sector: str) -> Dict[str, Decimal]:
     """
     Returns the sector-specific V^R dimension weights from SECTOR_WEIGHTS.
 
-    Used by the LiteLLM router (Member B) when routing scoring jobs —
+    Used by the LiteLLM router when routing scoring jobs —
     different sectors weight dimensions differently.
 
     e.g. get_weights_for_sector("technology") →
@@ -197,7 +197,7 @@ def get_weights_for_source(source_type: SourceType) -> Dict[Dimension, float]:
     """
     End-to-end convenience: SourceType → dimension weights directly.
 
-    Chains C's source mapping with A's weights dict:
+    Chains source mapping with weights dict:
         SourceType → SignalCategory → {Dimension: weight}
 
     e.g. SourceType.JOB_POSTING →
