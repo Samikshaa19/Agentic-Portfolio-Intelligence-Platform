@@ -1,15 +1,9 @@
 """
-CS2 Evidence Collection client for CS4 RAG pipeline.
-File: app/services/integration/cs2_client.py
 
 PURPOSE:
     Fetches signals from your CS3 API and converts them into CS2Evidence
     objects ready for ChromaDB indexing and hybrid search.
 
-YOUR CS3 ENDPOINTS USED:
-    GET  /api/v1/signals/companies/{company_id}         -> paginated signals
-    GET  /api/v1/signals/companies/{company_id}/summary -> composite scores
-    GET  /api/v1/companies                              -> ticker lookup
 
 YOUR ENUMS (app/models/enums.py):
     SignalSource:   linkedin, indeed, LinkedIn_Indeed, glassdoor,
@@ -21,12 +15,6 @@ YOUR ENUMS (app/models/enums.py):
     Dimension:      data_infrastructure, ai_governance, technology_stack,
                     talent_skills, leadership_vision, use_case_portfolio,
                     culture_change
-
-VERIFIED AGAINST:
-    - app/models/enums.py
-    - app/models/signal.py (ExternalSignal fields)
-    - app/services/signal_service.py (get_signals_for_company response shape)
-    - Actual metadata keys from all 9 signal types for JPM + CAT
 """
 
 from __future__ import annotations
@@ -50,8 +38,6 @@ logger = structlog.get_logger()
 class SourceType(str, Enum):
     """
     CS4 source type labels for ChromaDB metadata filtering.
-    Not in your CS3 — this is CS4-only.
-    Maps from your SignalSource enum (app/models/enums.py).
     """
     SEC_10K_ITEM_1     = "sec_10k_item_1"
     SEC_10K_ITEM_1A    = "sec_10k_item_1a"
