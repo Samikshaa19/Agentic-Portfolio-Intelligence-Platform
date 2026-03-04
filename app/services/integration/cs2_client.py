@@ -1,15 +1,9 @@
 """
-CS2 Evidence Collection client for CS4 RAG pipeline.
-File: app/services/integration/cs2_client.py
 
 PURPOSE:
     Fetches signals from your CS3 API and converts them into CS2Evidence
     objects ready for ChromaDB indexing and hybrid search.
 
-YOUR CS3 ENDPOINTS USED:
-    GET  /api/v1/signals/companies/{company_id}         -> paginated signals
-    GET  /api/v1/signals/companies/{company_id}/summary -> composite scores
-    GET  /api/v1/companies                              -> ticker lookup
 
 YOUR ENUMS (app/models/enums.py):
     SignalSource:   linkedin, indeed, LinkedIn_Indeed, glassdoor,
@@ -21,12 +15,6 @@ YOUR ENUMS (app/models/enums.py):
     Dimension:      data_infrastructure, ai_governance, technology_stack,
                     talent_skills, leadership_vision, use_case_portfolio,
                     culture_change
-
-VERIFIED AGAINST:
-    - app/models/enums.py
-    - app/models/signal.py (ExternalSignal fields)
-    - app/services/signal_service.py (get_signals_for_company response shape)
-    - Actual metadata keys from all 9 signal types for JPM + CAT
 """
 
 from __future__ import annotations
@@ -37,6 +25,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, List, Optional
+from app.models.enums import SignalCategory, SignalSource
+from app.services.shared.constants import SOURCE_TO_SIGNAL
 
 logger = structlog.get_logger()
 
@@ -48,8 +38,6 @@ logger = structlog.get_logger()
 class SourceType(str, Enum):
     """
     CS4 source type labels for ChromaDB metadata filtering.
-    Not in your CS3 — this is CS4-only.
-    Maps from your SignalSource enum (app/models/enums.py).
     """
     SEC_10K_ITEM_1     = "sec_10k_item_1"
     SEC_10K_ITEM_1A    = "sec_10k_item_1a"
@@ -66,90 +54,32 @@ class SourceType(str, Enum):
 
     @classmethod
     def from_signal_source(cls, source_value: str) -> "SourceType":
-        """
-        Map SignalSource.value → SourceType.
-        Covers all 11 values in your app/models/enums.py SignalSource,
-        plus SignalCategory values as fallback.
-        Note: company_website alone maps to DIGITAL_PRESENCE.
-              When paired with category=leadership_signals, _resolve_source()
-              intercepts it before this method is called.
-        """
-        _map = {
-            # --- app/models/enums.py SignalSource values ---
-            "linkedin":                 cls.JOB_POSTING,
-            "indeed":                   cls.JOB_POSTING,
-            "linkedin_indeed":          cls.JOB_POSTING,
-            "glassdoor":                cls.GLASSDOOR_REVIEW,
-            "company_website":          cls.LEADERSHIP,          # always leadership pipeline
-            "tech_stack_scrape":        cls.DIGITAL_PRESENCE,
-            "google_patents":           cls.PATENT_USPTO,
-            "sec_item_1_business":      cls.SEC_10K_ITEM_1,
-            "sec_item_1a_risk_factors": cls.SEC_10K_ITEM_1A,
-            "sec_item_7_mda":           cls.SEC_10K_ITEM_7,
-            "board_composition":        cls.BOARD_PROXY_DEF14A,
-            # --- app/models/enums.py SignalCategory values (fallback) ---
-            "technology_hiring":        cls.JOB_POSTING,
-            "innovation_activity":      cls.PATENT_USPTO,
-            "digital_presence":         cls.DIGITAL_PRESENCE,
-            "leadership_signals":       cls.LEADERSHIP,
-            "ai_governance":            cls.AI_GOVERNANCE,
-            "use_case_portfolio":       cls.USE_CASE_PORTFOLIO,
-            "culture":                  cls.GLASSDOOR_REVIEW,
-        }
-        return _map.get(source_value.lower(), cls.UNKNOWN)
+        """Map canonical SignalSource.value to CS4 SourceType."""
+        source_key = str(source_value or "").strip().lower()
+        source_enum = _SOURCE_TO_SIGNAL_LOOKUP.get(source_key)
+        if source_enum is None:
+            return cls.UNKNOWN
+        return _SIGNAL_SOURCE_TO_SOURCE_TYPE.get(source_enum, cls.UNKNOWN)
 
 
-# ---------------------------------------------------------------------------
-# SignalCategory — exact mirror of your CS3 enum (app/models/enums.py)
-# ---------------------------------------------------------------------------
+_SOURCE_TO_SIGNAL_LOOKUP: Dict[str, SignalSource] = {
+    key.lower(): value for key, value in SOURCE_TO_SIGNAL.items()
+}
 
-class SignalCategory(str, Enum):
-    """
-    Exact mirror of your CS3 SignalCategory enum (app/models/enums.py).
-    Same values, same meaning — no invented names.
-    UNKNOWN added for CS4 safety only, never stored in CS3.
-    """
-    TECHNOLOGY_HIRING   = "technology_hiring"
-    INNOVATION_ACTIVITY = "innovation_activity"
-    DIGITAL_PRESENCE    = "digital_presence"
-    LEADERSHIP_SIGNALS  = "leadership_signals"
-    AI_GOVERNANCE       = "ai_governance"
-    USE_CASE_PORTFOLIO  = "use_case_portfolio"
-    CULTURE             = "culture"
-    UNKNOWN             = "unknown"
+_SIGNAL_SOURCE_TO_SOURCE_TYPE: Dict[SignalSource, SourceType] = {
+    SignalSource.LINKEDIN: SourceType.JOB_POSTING,
+    SignalSource.INDEED: SourceType.JOB_POSTING,
+    SignalSource.MULTIPLE: SourceType.JOB_POSTING,
+    SignalSource.GLASSDOOR: SourceType.GLASSDOOR_REVIEW,
+    SignalSource.COMPANY_WEBSITE: SourceType.LEADERSHIP,
+    SignalSource.TECH_STACK_SCRAPE: SourceType.DIGITAL_PRESENCE,
+    SignalSource.GOOGLE_PATENTS: SourceType.PATENT_USPTO,
+    SignalSource.SEC_ITEM_1_BUSINESS: SourceType.SEC_10K_ITEM_1,
+    SignalSource.SEC_ITEM_1A_RISK: SourceType.SEC_10K_ITEM_1A,
+    SignalSource.SEC_ITEM_7_MDA: SourceType.SEC_10K_ITEM_7,
+    SignalSource.BOARD_COMPOSITION: SourceType.BOARD_PROXY_DEF14A,
+}
 
-    @classmethod
-    def from_signal_source(cls, source_value: str) -> "SignalCategory":
-        """
-        Map SignalSource.value → SignalCategory.
-        Uses your exact CS3 SignalCategory values.
-        """
-        _map = {
-            # --- app/models/enums.py SignalSource values ---
-            "linkedin":                 cls.TECHNOLOGY_HIRING,
-            "indeed":                   cls.TECHNOLOGY_HIRING,
-            "linkedin_indeed":          cls.TECHNOLOGY_HIRING,
-            "glassdoor":                cls.CULTURE,
-            "company_website":          cls.LEADERSHIP_SIGNALS,  # always leadership pipeline
-            "tech_stack_scrape":        cls.DIGITAL_PRESENCE,
-            "google_patents":           cls.INNOVATION_ACTIVITY,
-            "sec_item_1_business":      cls.USE_CASE_PORTFOLIO,
-            "sec_item_1a_risk_factors": cls.AI_GOVERNANCE,
-            "sec_item_7_mda":           cls.LEADERSHIP_SIGNALS,
-            "board_composition":        cls.AI_GOVERNANCE,
-            # --- app/models/enums.py SignalCategory values (fallback) ---
-            "technology_hiring":        cls.TECHNOLOGY_HIRING,
-            "innovation_activity":      cls.INNOVATION_ACTIVITY,
-            "digital_presence":         cls.DIGITAL_PRESENCE,
-            "leadership_signals":       cls.LEADERSHIP_SIGNALS,
-            "ai_governance":            cls.AI_GOVERNANCE,
-            "use_case_portfolio":       cls.USE_CASE_PORTFOLIO,
-            "culture":                  cls.CULTURE,
-        }
-        return _map.get(source_value.lower(), cls.UNKNOWN)
-
-
-# ---------------------------------------------------------------------------
 # Dataclasses
 # ---------------------------------------------------------------------------
 
@@ -199,18 +129,9 @@ class CS2Evidence:
 # ---------------------------------------------------------------------------
 
 def _resolve_source(signal: Dict[str, Any]) -> str:
-    """
-    Pick the best source identifier from an ExternalSignal dict.
-    Prefers source field. Falls back to category if source is unknown.
-    company_website is no longer ambiguous — it always means leadership.
-    """
-    source_val   = signal.get("source", "unknown")
-    category_val = signal.get("category", "unknown")
-
-    if SourceType.from_signal_source(source_val) != SourceType.UNKNOWN:
-        return source_val
-
-    return category_val
+    """Pick source identifier from an ExternalSignal dict."""
+    source_val = str(signal.get("source", "")).strip()
+    return source_val or "unknown"
 
 
 def _build_content(signal: Dict[str, Any]) -> str:
@@ -466,6 +387,15 @@ def _extract_entities(resolved_source: str, meta: Dict[str, Any]) -> List[Extrac
     return entities
 
 
+def _resolve_signal_category(signal: Dict[str, Any]) -> SignalCategory:
+    """Use API category when present; fall back to a safe default."""
+    raw_category = signal.get("category", SignalCategory.DIGITAL_PRESENCE.value)
+    try:
+        return SignalCategory(raw_category)
+    except ValueError:
+        return SignalCategory.DIGITAL_PRESENCE
+
+
 def _signal_to_evidence(signal: Dict[str, Any]) -> CS2Evidence:
     """
     Convert one ExternalSignal API response dict → CS2Evidence.
@@ -499,7 +429,7 @@ def _signal_to_evidence(signal: Dict[str, Any]) -> CS2Evidence:
         evidence_id      = str(signal.get("id", "")),
         company_id       = str(signal.get("company_id", "")),
         source_type      = SourceType.from_signal_source(resolved),
-        signal_category  = SignalCategory.from_signal_source(resolved),
+        signal_category  = _resolve_signal_category(signal),
         content          = _build_content(signal),
         extracted_at     = extracted_at,
         confidence       = float(signal.get("confidence", 0.8)),
