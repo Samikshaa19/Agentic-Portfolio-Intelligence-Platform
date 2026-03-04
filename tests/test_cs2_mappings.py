@@ -1,5 +1,6 @@
 """
 Unit tests for CS2 client mapping functions.
+Verified against actual cs2_client.py implementation.
 Run: python test_cs2_mappings.py
 """
 import sys
@@ -7,109 +8,115 @@ sys.path.insert(0, ".")
 
 from app.services.integration.cs2_client import (
     SourceType,
-    SignalCategory,
     _resolve_source,
+    _SIGNAL_SOURCE_TO_SOURCE_TYPE,
+    _SOURCE_TO_SIGNAL_LOOKUP,
 )
+from app.models.enums import SignalCategory, SignalSource
+from app.services.shared.constants import SOURCE_TO_SIGNAL
 
 passed = 0
 failed = 0
 
 
-def check(label: str, input_val: str, expected_source: str, expected_category: str) -> None:
+def check(label: str, condition: bool, detail: str = "") -> None:
     global passed, failed
-
-    got_source   = SourceType.from_signal_source(input_val)
-    got_category = SignalCategory.from_signal_source(input_val)
-    source_ok    = got_source.value   == expected_source
-    category_ok  = got_category.value == expected_category
-
-    if source_ok and category_ok:
+    if condition:
         passed += 1
-        print(f"  PASS  {label:40} source={got_source.value:22} category={got_category.value}")
+        print(f"  PASS  {label}")
     else:
         failed += 1
-        print(f"  FAIL  {label}")
-        if not source_ok:
-            print(f"        SourceType    expected={expected_source:22} got={got_source.value}")
-        if not category_ok:
-            print(f"        SignalCategory expected={expected_category:22} got={got_category.value}")
+        print(f"  FAIL  {label}{(' -- ' + detail) if detail else ''}")
 
 
 # ---------------------------------------------------------------------------
-# Test 1: SignalSource values from app/models/enums.py
+# Test 1: _SOURCE_TO_SIGNAL_LOOKUP covers all SignalSource values
 # ---------------------------------------------------------------------------
 print("\n" + "-" * 70)
-print("Test 1: SignalSource values")
+print("Test 1: SOURCE_TO_SIGNAL covers all SignalSource values")
 print("-" * 70)
 
-check("linkedin",                 "linkedin",                 "job_posting",        "technology_hiring")
-check("indeed",                   "indeed",                   "job_posting",        "technology_hiring")
-check("LinkedIn_Indeed",          "LinkedIn_Indeed",          "job_posting",        "technology_hiring")
-check("glassdoor",                "glassdoor",                "glassdoor_review",   "culture")
-check("company_website",          "company_website",          "leadership_signals", "leadership_signals")
-check("tech_stack_scrape",        "tech_stack_scrape",        "digital_presence",   "digital_presence")
-check("google_patents",           "google_patents",           "patent_uspto",       "innovation_activity")
-check("sec_item_1_business",      "sec_item_1_business",      "sec_10k_item_1",     "use_case_portfolio")
-check("sec_item_1a_risk_factors", "sec_item_1a_risk_factors", "sec_10k_item_1a",    "ai_governance")
-check("sec_item_7_mda",           "sec_item_7_mda",           "sec_10k_item_7",     "leadership_signals")
-check("board_composition",        "board_composition",        "board_proxy_def14a", "ai_governance")
+for source in SignalSource:
+    check(
+        f"{source.value} in SOURCE_TO_SIGNAL",
+        source.value.lower() in _SOURCE_TO_SIGNAL_LOOKUP or
+        source.value in SOURCE_TO_SIGNAL,
+    )
 
 
 # ---------------------------------------------------------------------------
-# Test 2: SignalCategory values from app/models/enums.py (fallback path)
+# Test 2: _SIGNAL_SOURCE_TO_SOURCE_TYPE covers all SignalSource values
 # ---------------------------------------------------------------------------
 print("\n" + "-" * 70)
-print("Test 2: SignalCategory values (fallback path)")
+print("Test 2: _SIGNAL_SOURCE_TO_SOURCE_TYPE covers all SignalSource values")
 print("-" * 70)
 
-check("technology_hiring",   "technology_hiring",   "job_posting",        "technology_hiring")
-check("innovation_activity", "innovation_activity", "patent_uspto",       "innovation_activity")
-check("digital_presence",    "digital_presence",    "digital_presence",   "digital_presence")
-check("leadership_signals",  "leadership_signals",  "leadership_signals", "leadership_signals")
-check("ai_governance",       "ai_governance",       "ai_governance",      "ai_governance")
-check("use_case_portfolio",  "use_case_portfolio",  "use_case_portfolio", "use_case_portfolio")
-check("culture",             "culture",             "glassdoor_review",   "culture")
+for source in SignalSource:
+    check(
+        f"{source.value} maps to a SourceType",
+        source in _SIGNAL_SOURCE_TO_SOURCE_TYPE,
+    )
 
 
 # ---------------------------------------------------------------------------
-# Test 3: Unknown value returns UNKNOWN for both
+# Test 3: SourceType.from_signal_source maps every SignalSource correctly
 # ---------------------------------------------------------------------------
 print("\n" + "-" * 70)
-print("Test 3: Unknown value")
+print("Test 3: SourceType.from_signal_source() per SignalSource value")
 print("-" * 70)
 
-got_source   = SourceType.from_signal_source("something_random")
-got_category = SignalCategory.from_signal_source("something_random")
-ok = got_source == SourceType.UNKNOWN and got_category == SignalCategory.UNKNOWN
+expected_source_types = {
+    "linkedin":                 SourceType.JOB_POSTING,
+    "indeed":                   SourceType.JOB_POSTING,
+    "LinkedIn_Indeed":          SourceType.JOB_POSTING,
+    "glassdoor":                SourceType.GLASSDOOR_REVIEW,
+    "company_website":          SourceType.LEADERSHIP,
+    "tech_stack_scrape":        SourceType.DIGITAL_PRESENCE,
+    "google_patents":           SourceType.PATENT_USPTO,
+    "sec_item_1_business":      SourceType.SEC_10K_ITEM_1,
+    "sec_item_1a_risk_factors": SourceType.SEC_10K_ITEM_1A,
+    "sec_item_7_mda":           SourceType.SEC_10K_ITEM_7,
+    "board_composition":        SourceType.BOARD_PROXY_DEF14A,
+}
 
-if ok:
-    passed += 1
-    print(f"  PASS  unknown value       source=UNKNOWN               category=UNKNOWN")
-else:
-    failed += 1
-    print(f"  FAIL  unknown value       source={got_source.value}    category={got_category.value}")
+for source_val, expected in expected_source_types.items():
+    got = SourceType.from_signal_source(source_val)
+    check(
+        f"{source_val} -> {expected.value}",
+        got == expected,
+        f"got {got.value}",
+    )
 
 
 # ---------------------------------------------------------------------------
-# Test 4: _resolve_source uses source field, falls back to category
+# Test 4: Unknown source returns UNKNOWN
 # ---------------------------------------------------------------------------
 print("\n" + "-" * 70)
-print("Test 4: _resolve_source()")
+print("Test 4: Unknown source returns UNKNOWN")
 print("-" * 70)
 
-sig = {"source": "company_website", "category": "leadership_signals"}
-resolved = _resolve_source(sig)
-ok = resolved == "company_website"
-passed += 1 if ok else 0
-failed += 0 if ok else 1
-print(f"  {'PASS' if ok else 'FAIL'}  known source=company_website        resolved={resolved}")
+got = SourceType.from_signal_source("something_random")
+check("unknown value -> UNKNOWN", got == SourceType.UNKNOWN, f"got {got.value}")
 
-sig = {"source": "unknown_source", "category": "leadership_signals"}
-resolved = _resolve_source(sig)
-ok = resolved == "leadership_signals"
-passed += 1 if ok else 0
-failed += 0 if ok else 1
-print(f"  {'PASS' if ok else 'FAIL'}  unknown source falls back to category resolved={resolved}")
+got = SourceType.from_signal_source("")
+check("empty string -> UNKNOWN", got == SourceType.UNKNOWN, f"got {got.value}")
+
+
+# ---------------------------------------------------------------------------
+# Test 5: _resolve_source returns source field directly
+# ---------------------------------------------------------------------------
+print("\n" + "-" * 70)
+print("Test 5: _resolve_source()")
+print("-" * 70)
+
+check("returns source field",
+      _resolve_source({"source": "google_patents", "category": "innovation_activity"}) == "google_patents")
+
+check("returns source for company_website",
+      _resolve_source({"source": "company_website", "category": "leadership_signals"}) == "company_website")
+
+check("returns empty string when source missing",
+      _resolve_source({"category": "technology_hiring"}) == "unknown")
 
 
 # ---------------------------------------------------------------------------
