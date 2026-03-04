@@ -11,8 +11,8 @@ can import DimensionMapping without creating a circular dependency.
 
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Dict, List
-from app.models.enums import Dimension, SignalCategory
+from typing import Dict, List, Optional, Tuple
+from app.models.enums import Dimension, SignalCategory, ScoreLevel
 from enum import Enum
 from dataclasses import dataclass
 
@@ -62,6 +62,11 @@ class DimensionScore:
     contributions: List[SignalContribution]
     total_weight: Decimal
     method: str           # "weighted_average" | "default"
+    # CS4 fields — optional so CS3 scoring engine is unaffected
+    level: Optional[ScoreLevel] = None
+    confidence_interval: Optional[Tuple[float, float]] = None
+    evidence_count: int = 0
+    last_updated: str = ""
 
     def get_explanation(self) -> str:
         if self.method == "default":

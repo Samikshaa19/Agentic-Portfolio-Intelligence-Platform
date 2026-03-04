@@ -15,8 +15,7 @@ Used by:
 from decimal import Decimal
 from typing import Dict, List, Tuple
 from app.models.enums import Dimension, ScoreLevel, SignalCategory, SignalSource
-from app.models.scoring import DimensionMapping 
-
+from app.models.scoring import DimensionMapping, RubricCriteria 
 
 SECTOR_WEIGHTS: Dict[str, Dict[str, Decimal]] = {
     "technology": {
