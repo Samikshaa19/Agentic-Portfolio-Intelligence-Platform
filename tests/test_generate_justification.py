@@ -1,9 +1,9 @@
 """
-Unit tests for the justification coordinator (Member C).
-File: tests/cs4/test_generate_justification.py
-Tests all three members' parts wire together correctly.
+Unit tests for the justification coordinator 
+
+
 Uses mocking — no real API calls or ChromaDB needed.
-Run: python tests/cs4/test_generate_justification.py
+
 """
 
 from __future__ import annotations
@@ -30,10 +30,6 @@ def check(label: str, condition: bool, detail: str = "") -> None:
         failed += 1
         print(f"  FAIL  {label}{(' -- ' + detail) if detail else ''}")
 
-
-# ---------------------------------------------------------------------------
-# Sample data — matches actual hybrid.py RetrievedDocument fields
-# ---------------------------------------------------------------------------
 
 SAMPLE_RETRIEVED = [
     RetrievedDocument(
@@ -81,9 +77,6 @@ def _make_mock_retriever():
 
 async def run_tests() -> None:
 
-    # -----------------------------------------------------------------------
-    # Test 1: Full pipeline runs end to end
-    # -----------------------------------------------------------------------
     print("\n" + "-" * 70)
     print("Test 1: Full pipeline end to end")
     print("-" * 70)
@@ -109,9 +102,7 @@ async def run_tests() -> None:
         check("company_id correct",         result.company_id == "JPM")
         check("dimension correct",          result.dimension == "ai_governance")
 
-    # -----------------------------------------------------------------------
-    # Test 2: Member B fields — cited_evidence populated by _match_to_rubric
-    # -----------------------------------------------------------------------
+
     print("\n" + "-" * 70)
     print("Test 2: Member B fields — cited_evidence populated")
     print("-" * 70)
@@ -142,9 +133,7 @@ async def run_tests() -> None:
         check("keywords matched in evidence",
               any(len(e.keywords_matched) > 0 for e in result.cited_evidence))
 
-    # -----------------------------------------------------------------------
-    # Test 3: Member A fields — gaps and evidence_strength preserved
-    # -----------------------------------------------------------------------
+
     print("\n" + "-" * 70)
     print("Test 3: Member A fields — gaps and evidence_strength preserved")
     print("-" * 70)
@@ -169,9 +158,7 @@ async def run_tests() -> None:
         check("gaps preserved",              result.gaps == GAPS)
         check("evidence_strength preserved", result.evidence_strength == "moderate")
 
-    # -----------------------------------------------------------------------
-    # Test 4: Member C fields — summary, score, level, level_name filled
-    # -----------------------------------------------------------------------
+
     print("\n" + "-" * 70)
     print("Test 4: Member C fields — summary, score, level, level_name filled")
     print("-" * 70)
@@ -199,9 +186,7 @@ async def run_tests() -> None:
         check("summary filled",    result.summary == MOCK_SUMMARY)
         check("summary non-empty", len(result.summary) > 0)
 
-    # -----------------------------------------------------------------------
-    # Test 5: gaps defaults to empty list when not provided
-    # -----------------------------------------------------------------------
+   
     print("\n" + "-" * 70)
     print("Test 5: gaps defaults to empty list when not provided")
     print("-" * 70)
@@ -223,9 +208,6 @@ async def run_tests() -> None:
 
         check("gaps defaults to empty list", result.gaps == [])
 
-    # -----------------------------------------------------------------------
-    # Test 6: Retriever called with correct filters
-    # -----------------------------------------------------------------------
     print("\n" + "-" * 70)
     print("Test 6: Retriever called with correct metadata filter")
     print("-" * 70)
@@ -261,9 +243,7 @@ async def run_tests() -> None:
               filter_used.get("dimension") == "ai_governance",
               f"got {filter_used}")
 
-    # -----------------------------------------------------------------------
-    # Results
-    # -----------------------------------------------------------------------
+  
     print("\n" + "-" * 70)
     print(f"Results: {passed} passed, {failed} failed")
     print("-" * 70)
