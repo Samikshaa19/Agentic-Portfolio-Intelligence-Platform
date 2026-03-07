@@ -1,7 +1,4 @@
 """
-Real data test for LLM orchestration (Member C).
-Makes ONE real LLM call — costs money, run once only.
-
 Prerequisites:
     1. API key in .env (ANTHROPIC_API_KEY or OPENAI_API_KEY)
     2. Server running: python -m uvicorn app.main:app --port 8000
@@ -47,7 +44,7 @@ async def run() -> None:
             "doc_id":   ev.evidence_id,
             "content":  ev.content,
             "metadata": {
-                "company_id":  ev.company_id,   # UUID string
+                "company_id":  ev.company_id,   
                 "source_type": ev.source_type.value,
                 "dimension":   "ai_governance",
                 "confidence":  ev.confidence,
@@ -64,7 +61,7 @@ async def run() -> None:
     print("=" * 60)
 
     result = await generate_justification(
-        company_id=JPM_COMPANY_ID,   # UUID matches what's stored in ChromaDB
+        company_id=JPM_COMPANY_ID,   
         dimension="ai_governance",
         score=65.0,
         level=4,

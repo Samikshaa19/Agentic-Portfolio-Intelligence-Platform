@@ -48,9 +48,7 @@ Write a concise IC-ready justification (150-200 words) that:
 Write in professional PE memo style. Be direct and factual."""
 
 
-# ---------------------------------------------------------------------------
-# LLM orchestration
-# ---------------------------------------------------------------------------
+
 
 async def orchestrate_justification(
     justification: ScoreJustification,
@@ -129,9 +127,7 @@ async def orchestrate_justification(
     return justification
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+
 
 def _format_evidence(cited: List[CitedEvidence]) -> str:
     """
