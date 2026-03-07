@@ -10,7 +10,8 @@ Adds:
 
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional
-from services.retrieval.hybrid import RetrievedDocument
+#from services.retrieval.hybrid import RetrievedDocument
+from app.services.retrieval.hybrid import RetrievedDocument
 
 
 # ─────────────────────────────────────────────
