@@ -1,10 +1,8 @@
 """
-tests/test_analyst_notes.py
 
 Tests for AnalystNotesCollector — real data from Snowflake.
 
-Run:
-    python tests/test_analyst_notes.py
+
 """
 
 from __future__ import annotations
