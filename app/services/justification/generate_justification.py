@@ -22,6 +22,7 @@ from app.services.generation.generator import (
     _match_to_rubric,
 )
 from app.services.justification.llm_orchestration import orchestrate_justification
+from app.services.justification.gap_analysis import _identify_gaps, _assess_strength
 from app.services.retrieval.hybrid import HybridRetriever
 
 logger = structlog.get_logger()
@@ -98,6 +99,11 @@ async def generate_justification(
         retrieved_docs=retrieved_docs,
         rubric_keywords=rubric_keywords,
     )
+
+    # Step 3b — Member A: compute gaps and evidence strength from retrieved data
+    if not gaps:
+        gaps = await _identify_gaps(company_id, dimension, level, retrieved_docs)
+    evidence_strength = _assess_strength(cited_evidence)
 
     # Step 4 — Build ScoreJustification and populate Member A + B fields
     justification = ScoreJustification(
