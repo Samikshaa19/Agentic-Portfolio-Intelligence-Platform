@@ -363,21 +363,24 @@ class APIClient:
     # ── RAG / CS4 endpoints ────────────────────────────────────────────────────
     # Add these 3 methods at the bottom of the APIClient class.
 
-    def get_justification(self, company_id: str, dimension: str) -> Dict[str, Any]:
-        """POST /api/v1/rag/justify — RAG score justification (CS4, not yet live → returns {})"""
+    def get_justification(self, company_id: str, dimension: str,
+                        score: float, level: int, level_name: str,
+                        rubric_criteria: str, rubric_keywords: list,
+                        top_k: int = 15) -> Dict[str, Any]:
+        """POST /api/v1/justify — full payload required by JustifyRequest."""
         response = requests.post(
-            f"{self.base_url}/rag/justify",
-            json={"company_id": company_id, "dimension": dimension},
+            f"{self.base_url}/justify",
+            json={
+                "company_id":      company_id,
+                "dimension":       dimension,
+                "score":           score,
+                "level":           level,
+                "level_name":      level_name,
+                "rubric_criteria": rubric_criteria,
+                "rubric_keywords": rubric_keywords,
+                "top_k":           top_k,
+            },
             timeout=120,
-        )
-        return self._handle_response(response)  # returns {} on 404 gracefully
-
-    def get_ic_prep(self, company_id: str) -> Dict[str, Any]:
-        """POST /api/v1/rag/ic-prep — IC Meeting Package (CS4, not yet live → returns {})"""
-        response = requests.post(
-            f"{self.base_url}/rag/ic-prep",
-            json={"company_id": company_id},
-            timeout=300,
         )
         return self._handle_response(response)
 
