@@ -220,3 +220,28 @@ with col2:
 
 # Footer
 st.divider()
+
+
+# ── RAG / CS4 pages (add this block just before the footer st.divider()) ──────
+
+st.divider()
+st.subheader("RAG Investment Analysis")
+st.caption("CS4 — evidence retrieval and score justification pipeline")
+
+rag_col1, rag_col2, rag_col3, rag_col4 = st.columns(4)
+
+with rag_col1:
+    st.page_link("pages/assessment.py", label="📊 Assessment", use_container_width=True)
+    st.caption("Full Org-AI-R breakdown with per-dimension scores")
+
+with rag_col2:
+    st.page_link("pages/justification.py", label="🔍 Justification", use_container_width=True)
+    st.caption("RAG-powered explanation for any dimension score")
+
+with rag_col3:
+    st.page_link("pages/ic_prep.py", label="📋 IC Prep", use_container_width=True)
+    st.caption("Full IC meeting package across all 7 dimensions")
+
+with rag_col4:
+    st.page_link("pages/search.py", label="🔎 Evidence Search", use_container_width=True)
+    st.caption("Hybrid dense + BM25 search over evidence chunks")
