@@ -1,8 +1,10 @@
 """
 pages/justification.py — RAG Score Justification
 
-Uses:  APIClient.get_justification()  (new method added to api_client.py)
-       utils/shared.py
+Flow:
+  1. Resolve ticker → company_id
+  2. GET /api/v1/scoring/companies/{id}/dimensions → score + level + rationale
+  3. POST /api/v1/justify with full JustifyRequest payload
 """
 
 import sys
@@ -13,19 +15,37 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from streamlit_ui.utils.api_client import APIClient
 from streamlit_ui.utils.shared import (
-    DIMENSIONS, DIM_KEYS, DIM_LABELS, DIM_KEY_TO_LABEL,
-    get_level, level_badge, confidence_chip, mock_banner,
-    MOCK_JUSTIFICATION,
+    DIM_KEYS, DIM_KEY_TO_LABEL,
+    get_level, level_badge, confidence_chip,
 )
 
 st.set_page_config(page_title="Justification | Org-AI-R", page_icon="🔍", layout="wide")
 
 api = APIClient()
 
+LEVEL_NAMES = {1: "Nascent", 2: "Developing", 3: "Capable", 4: "Advanced", 5: "Excellent"}
+
+def _score_to_level(score: float) -> int:
+    if score < 20: return 1
+    if score < 40: return 2
+    if score < 60: return 3
+    if score < 80: return 4
+    return 5
+
+def _parse_level_from_str(level_str: str) -> int:
+    for i in range(1, 6):
+        if f"LEVEL_{i}" in str(level_str):
+            return i
+    try:
+        return int(str(level_str).strip()[-1])
+    except (ValueError, IndexError):
+        return 3
+
+# ─────────────────────────────────────────────────────────────────────────────
+
 st.title("🔍 Score Justification")
 st.caption("RAG-powered explanation of why a company received a specific dimension score.")
 
-# ── Input — pre-filled from Assessment drill-down ─────────────────────────────
 col1, col2, col3 = st.columns([2, 3, 2])
 with col1:
     ticker = st.text_input(
@@ -34,8 +54,8 @@ with col1:
         placeholder="e.g. NVDA",
     ).upper()
 with col2:
-    prefill = st.session_state.get("drill_dimension", DIM_KEYS[0])
-    idx     = DIM_KEYS.index(prefill) if prefill in DIM_KEYS else 0
+    prefill   = st.session_state.get("drill_dimension", DIM_KEYS[0])
+    idx       = DIM_KEYS.index(prefill) if prefill in DIM_KEYS else 0
     dimension = st.selectbox(
         "Dimension",
         options=DIM_KEYS,
@@ -47,54 +67,94 @@ with col3:
     generate = st.button("Generate Justification", type="primary", use_container_width=True)
 
 if not ticker:
-    st.info("Enter a ticker and select a dimension, then click **Generate Justification**.")
+    st.info("Enter a ticker and dimension, then click **Generate Justification**.")
     st.stop()
 
 # ── Fetch ─────────────────────────────────────────────────────────────────────
 cache_key = f"justify_{ticker}_{dimension}"
-if generate or (cache_key not in st.session_state and st.session_state.get("drill_company")):
-    # Consume the drill-down state
+auto_run  = cache_key not in st.session_state and st.session_state.get("drill_company")
+
+if generate or auto_run:
     st.session_state.drill_company   = ""
     st.session_state.drill_dimension = ""
 
     company = api.get_company_by_ticker(ticker)
-    company_id = company["id"] if company else ticker  # fallback to ticker as ID
+    if not company:
+        st.error(f"Company '{ticker}' not found. Add it via Data Management first.")
+        st.stop()
+    company_id = company["id"]
 
+    # Step 1 — fetch dimension scores from CS3
+    with st.spinner("Fetching dimension scores…"):
+        dim_data = api.get_dimension_scores(company_id)
+
+    if not dim_data:
+        st.error("Failed to fetch dimension scores from the scoring API. Is the server running?")
+        st.stop()
+
+    path_b    = dim_data.get("path_b_scores", {})
+    org_air   = dim_data.get("dimension_scores", {})
+    pb_dim    = path_b.get(dimension, {})
+
+    org_air_val = org_air.get(dimension, 0.0)
+    # org_air values can be float OR dict depending on endpoint
+    if isinstance(org_air_val, dict):
+        org_air_val = org_air_val.get("score", 0.0)
+    raw_score = float(pb_dim.get("score") or org_air_val or 0.0)
+    level           = _parse_level_from_str(pb_dim.get("level", "")) or _score_to_level(raw_score)
+    level_name      = LEVEL_NAMES.get(level, "Capable")
+    rubric_criteria = pb_dim.get("rationale") or f"Level {level} ({level_name}) assessment"
+    rubric_keywords = [w.lower() for w in rubric_criteria.replace(",", "").split()
+                       if len(w) > 4][:10]
+
+    # Step 2 — call justify
     with st.spinner("Retrieving evidence and generating justification…"):
-        data = api.get_justification(company_id, dimension)
+        data = api.get_justification(
+            company_id      = company_id,
+            dimension       = dimension,
+            score           = raw_score,
+            level           = level,
+            level_name      = level_name,
+            rubric_criteria = rubric_criteria,
+            rubric_keywords = rubric_keywords,
+        )
 
-    is_mock = False
     if not data:
-        data    = {**MOCK_JUSTIFICATION, "dimension": dimension}
-        is_mock = True
+        st.error(
+            "`/api/v1/justify` returned no data. "
+            "Check that the RAG pipeline is running and ChromaDB has indexed evidence."
+        )
+        st.stop()
 
-    st.session_state[cache_key] = (data, is_mock)
+    st.session_state[cache_key] = data
 
 if cache_key not in st.session_state:
     st.info("Click **Generate Justification** to run the RAG pipeline.")
     st.stop()
 
-j, is_mock = st.session_state[cache_key]
-if is_mock:
-    mock_banner()
-
-lvl = get_level(j.get("score", 0))
+j = st.session_state[cache_key]
+score = j.get("score", 0)
+lvl   = get_level(score)
 
 # ── Score + gap ───────────────────────────────────────────────────────────────
 st.divider()
 col_score, col_gap = st.columns([1, 2])
-
 with col_score:
-    st.metric(
-        label=DIM_KEY_TO_LABEL.get(j.get("dimension", dimension), dimension),
-        value=j.get("score", "—"),
-    )
-    st.markdown(level_badge(j.get("score", 0)), unsafe_allow_html=True)
-    st.progress(int(j.get("score", 0)) / 100)
-
+    st.metric(label=DIM_KEY_TO_LABEL.get(j.get("dimension", dimension), dimension), value=score)
+    st.markdown(level_badge(score), unsafe_allow_html=True)
+    st.progress(int(score) / 100)
 with col_gap:
     st.markdown("**Gap to Next Level**")
-    st.warning(j.get("gap_to_next_level", "N/A"), icon="⚠")
+    gaps = j.get("gaps", [])
+    if gaps:
+        for g in gaps:
+            st.warning(g, icon="⚠")
+    else:
+        st.warning(j.get("gap_to_next_level", "No gap data available."), icon="⚠")
+
+# ── Evidence strength ─────────────────────────────────────────────────────────
+if j.get("evidence_strength"):
+    st.info(f"**Evidence Strength:** {j['evidence_strength']}", icon="📊")
 
 # ── LLM summary ───────────────────────────────────────────────────────────────
 st.divider()
@@ -121,19 +181,32 @@ st.divider()
 evidence = j.get("cited_evidence", [])
 st.subheader(f"Cited Evidence ({len(evidence)} sources)")
 
+if not evidence:
+    st.info("No cited evidence returned from the pipeline.")
+
 for ev in evidence:
-    conf     = ev.get("confidence", 0)
+    conf     = ev.get("relevance_score", ev.get("confidence", 0))
     conf_pct = round(conf * 100)
     border   = "#22c55e" if conf_pct >= 85 else "#eab308" if conf_pct >= 70 else "#ef4444"
+    kw_tags  = " ".join(
+        f'<span style="background:#1e3a5f;color:#60a5fa;border-radius:3px;'
+        f'padding:1px 6px;font-size:11px;">{k}</span>'
+        for k in ev.get("keywords_matched", [])
+    )
     st.markdown(
         f"""
         <div style="border-left:3px solid {border};padding:10px 16px;
                     margin-bottom:12px;background:#1e293b;border-radius:0 6px 6px 0;">
           <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-            <span style="color:#94a3b8;font-size:12px;font-weight:600;">{ev.get('source','—')}</span>
-            <span style="font-size:12px;">{confidence_chip(conf)} confidence</span>
+            <span style="color:#94a3b8;font-size:12px;font-weight:600;">
+              {ev.get('source', ev.get('doc_id', '—'))}
+            </span>
+            <span style="font-size:12px;">{confidence_chip(conf)} relevance</span>
           </div>
-          <div style="color:#cbd5e1;font-size:14px;line-height:1.6;">{ev.get('text','')}</div>
+          <div style="color:#cbd5e1;font-size:14px;line-height:1.6;margin-bottom:6px;">
+            {ev.get('content', ev.get('text', ''))}
+          </div>
+          <div style="margin-top:4px;">{kw_tags}</div>
         </div>
         """,
         unsafe_allow_html=True,
