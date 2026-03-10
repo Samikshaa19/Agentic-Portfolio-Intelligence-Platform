@@ -37,12 +37,12 @@ class APIClient:
         if industry_id:
             params["industry_id"] = industry_id
         
-        response = requests.get(f"{self.base_url}/companies", params=params, timeout=10)
+        response = requests.get(f"{self.base_url}/companies", params=params, timeout=60)
         return self._handle_response(response)
     
     def get_company(self, company_id: str) -> Dict[str, Any]:
         """Get a specific company by ID"""
-        response = requests.get(f"{self.base_url}/companies/{company_id}", timeout=10)
+        response = requests.get(f"{self.base_url}/companies/{company_id}", timeout=60)
         return self._handle_response(response)
     
     def create_company(self, name: str, ticker: str, industry_id: str, position_factor: float = 0.0) -> Dict[str, Any]:
@@ -323,17 +323,57 @@ class APIClient:
         result = self._handle_response(response)
         return result if isinstance(result, list) else []
 
+    # def get_justification(self, company_id: str, dimension: str) -> Dict[str, Any]:
+    #     """POST /rag/justify — RAG-generated score justification for one dimension."""
+    #     response = requests.post(
+    #         f"{self.base_url}/rag/justify",
+    #         json={"company_id": company_id, "dimension": dimension},
+    #         timeout=120,
+    #     )
+    #     return self._handle_response(response)
+
+    # def get_ic_prep(self, company_id: str) -> Dict[str, Any]:
+    #     """POST /rag/ic-prep — full IC Meeting Package across all 7 dimensions."""
+    #     response = requests.post(
+    #         f"{self.base_url}/rag/ic-prep",
+    #         json={"company_id": company_id},
+    #         timeout=300,
+    #     )
+    #     return self._handle_response(response)
+
+    # def search_evidence(
+    #     self,
+    #     query: str,
+    #     company_id: str = "",
+    #     dimension: str = "",
+    #     min_confidence: float = 0.0,
+    # ) -> Dict[str, Any]:
+    #     """GET /rag/search — hybrid evidence search (dense + BM25 RRF)."""
+    #     params: Dict[str, Any] = {"query": query}
+    #     if company_id:     params["company_id"]      = company_id
+    #     if dimension:      params["dimension"]        = dimension
+    #     if min_confidence: params["min_confidence"]   = min_confidence
+    #     response = requests.get(
+    #         f"{self.base_url}/rag/search",
+    #         params=params,
+    #         timeout=30,
+    #     )
+    #     return self._handle_response(response)
+
+    # ── RAG / CS4 endpoints ────────────────────────────────────────────────────
+    # Add these 3 methods at the bottom of the APIClient class.
+
     def get_justification(self, company_id: str, dimension: str) -> Dict[str, Any]:
-        """POST /rag/justify — RAG-generated score justification for one dimension."""
+        """POST /api/v1/rag/justify — RAG score justification (CS4, not yet live → returns {})"""
         response = requests.post(
             f"{self.base_url}/rag/justify",
             json={"company_id": company_id, "dimension": dimension},
             timeout=120,
         )
-        return self._handle_response(response)
+        return self._handle_response(response)  # returns {} on 404 gracefully
 
     def get_ic_prep(self, company_id: str) -> Dict[str, Any]:
-        """POST /rag/ic-prep — full IC Meeting Package across all 7 dimensions."""
+        """POST /api/v1/rag/ic-prep — IC Meeting Package (CS4, not yet live → returns {})"""
         response = requests.post(
             f"{self.base_url}/rag/ic-prep",
             json={"company_id": company_id},
@@ -348,13 +388,13 @@ class APIClient:
         dimension: str = "",
         min_confidence: float = 0.0,
     ) -> Dict[str, Any]:
-        """GET /rag/search — hybrid evidence search (dense + BM25 RRF)."""
+        """GET /api/v1/search — real endpoint, live now."""
         params: Dict[str, Any] = {"query": query}
-        if company_id:     params["company_id"]      = company_id
-        if dimension:      params["dimension"]        = dimension
-        if min_confidence: params["min_confidence"]   = min_confidence
+        if company_id:     params["company_id"]     = company_id
+        if dimension:      params["dimension"]       = dimension
+        if min_confidence: params["min_confidence"]  = min_confidence
         response = requests.get(
-            f"{self.base_url}/rag/search",
+            f"{self.base_url}/search",   # ← correct path, no /rag/ prefix
             params=params,
             timeout=30,
         )

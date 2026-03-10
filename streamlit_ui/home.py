@@ -237,3 +237,11 @@ with rag_col1:
 with rag_col2:
     st.page_link("pages/justification.py", label="🔍 Justification", use_container_width=True)
     st.caption("RAG-powered explanation for any dimension score")
+
+with rag_col3:
+    st.page_link("pages/ic_prep.py", label="📋 IC Prep", use_container_width=True)
+    st.caption("Full IC meeting package across all 7 dimensions")
+
+with rag_col4:
+    st.page_link("pages/search.py", label="🔎 Evidence Search", use_container_width=True)
+    st.caption("Hybrid dense + BM25 search over evidence chunks")

@@ -14,10 +14,10 @@ DIMENSIONS: List[Dict[str, str]] = [
     {"key": "data_infrastructure", "label": "Data Infrastructure"},
     {"key": "ai_governance",       "label": "AI Governance"},
     {"key": "technology_stack",    "label": "Technology Stack"},
-    {"key": "talent_skills",       "label": "Talent & Skills"},
-    {"key": "leadership_vision",   "label": "Leadership Vision"},
+    {"key": "talent",              "label": "Talent"},
+    {"key": "leadership",          "label": "Leadership"},
     {"key": "use_case_portfolio",  "label": "Use Case Portfolio"},
-    {"key": "culture_change",      "label": "Culture & Change"},
+    {"key": "culture",             "label": "Culture"},
 ]
 
 DIM_KEY_TO_LABEL: Dict[str, str] = {d["key"]: d["label"] for d in DIMENSIONS}
@@ -70,23 +70,38 @@ def mock_banner() -> None:
         icon="⚠",
     )
 
-# Mocking data for testing UI without backend
+# ── Mock fallback data ────────────────────────────────────────────────────────
 MOCK_ASSESSMENT = {
     "company_id": "NVDA",
-    "assessment_date": "2026-03-09",
+    "ticker": "NVDA",
     "org_air_score": 78.4,
     "vr_score": 81.2,
     "hr_score": 74.6,
     "synergy_score": 72.1,
-    "confidence_interval": [74.1, 82.7],
+    "confidence": 0.95,
+    "ci_lower": 74.1,
+    "ci_upper": 82.7,
+    "evidence_count": 419,
+    "market_cap_percentile": 0.99,
+    "position_factor": 0.57,
+    # flat floats — matches real API shape
     "dimension_scores": {
-        "data_infrastructure": {"score": 82, "level": "Advanced",  "evidence_count": 14},
-        "ai_governance":       {"score": 71, "level": "Advanced",  "evidence_count": 9},
-        "technology_stack":    {"score": 89, "level": "Excellent", "evidence_count": 18},
-        "talent_skills":       {"score": 76, "level": "Advanced",  "evidence_count": 11},
-        "leadership_vision":   {"score": 68, "level": "Advanced",  "evidence_count": 7},
-        "use_case_portfolio":  {"score": 91, "level": "Excellent", "evidence_count": 22},
-        "culture_change":      {"score": 55, "level": "Capable",   "evidence_count": 6},
+        "data_infrastructure": 82.0,
+        "ai_governance":       71.0,
+        "technology_stack":    89.0,
+        "talent":              76.0,
+        "leadership":          68.0,
+        "use_case_portfolio":  91.0,
+        "culture":             55.0,
+    },
+    "evidence_breakdown": {
+        "technology_hiring":   110,
+        "digital_presence":    7,
+        "innovation_activity": 204,
+        "use_case_portfolio":  15,
+        "ai_governance":       23,
+        "culture":             53,
+        "leadership_signals":  7,
     },
 }
 
@@ -130,7 +145,7 @@ MOCK_IC_PREP = {
         {
             "key":   d["key"],
             "label": d["label"],
-            "score": MOCK_ASSESSMENT["dimension_scores"][d["key"]]["score"],
+            "score": MOCK_ASSESSMENT["dimension_scores"][d["key"]],
             "summary": f"{d['label']} analysis: score reflects current capabilities vs. rubric criteria.",
             "gap":   f"Improve {d['label'].lower()} to reach the next level.",
         }
