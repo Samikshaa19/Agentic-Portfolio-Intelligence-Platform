@@ -7,14 +7,16 @@ Wires all three members' justification parts together:
     Member A — gaps + evidence_strength   passed in as arguments
     Member C — orchestrate_justification() fills summary, score, level, level_name
 
-Import paths match your actual codebase:
-    generator.py  → app/services/generation/generator.py
-    hybrid.py     → app/services/retrieval/hybrid.py
+HyDE wiring (Member B):
+    retriever is now Union[HybridRetriever, HyDERetriever].
+    HyDERetriever.retrieve() accepts the same signature as HybridRetriever.retrieve()
+    but enriches the query with a hypothetical document before searching.
+    No other changes needed in this file.
 """
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import List, Optional, Union
 import structlog
 
 from app.services.generation.generator import (
@@ -23,7 +25,7 @@ from app.services.generation.generator import (
 )
 from app.services.justification.llm_orchestration import orchestrate_justification
 from app.services.justification.gap_analysis import _identify_gaps, _assess_strength
-from app.services.retrieval.hybrid import HybridRetriever
+from app.services.retrieval.hybrid import HybridRetriever, HyDERetriever  # ← added HyDERetriever
 
 logger = structlog.get_logger()
 
@@ -36,7 +38,7 @@ async def generate_justification(
     level_name: str,
     rubric_criteria: str,
     rubric_keywords: List[str],
-    retriever: HybridRetriever,
+    retriever: Union[HybridRetriever, HyDERetriever],
     gaps: Optional[List[str]] = None,
     evidence_strength: str = "moderate",
     top_k: int = 15,
@@ -46,6 +48,7 @@ async def generate_justification(
 
     Member C coordinates:
         1. Hybrid retrieval of relevant evidence chunks
+           (HyDERetriever generates a hypothesis first if passed in)
         2. Member B's evidence matching (_match_to_rubric)
         3. Member A's gaps and evidence_strength (passed in)
         4. Member C's LLM orchestration (orchestrate_justification)
@@ -58,7 +61,7 @@ async def generate_justification(
         level_name:        Level label e.g. "Good"
         rubric_criteria:   Text description of what this level means
         rubric_keywords:   Keywords from CS3 rubric for this level
-        retriever:         HybridRetriever instance (shared across calls)
+        retriever:         HybridRetriever or HyDERetriever (shared across calls)
         gaps:              Gap strings from Member A (optional — defaults to [])
         evidence_strength: "strong" | "moderate" | "weak" from Member A
         top_k:             How many docs to retrieve before matching
@@ -72,19 +75,21 @@ async def generate_justification(
     # Step 1 — Build search query from rubric keywords
     query = " ".join(rubric_keywords[:5]) if rubric_keywords else dimension.replace("_", " ")
 
-    # Step 2 — Retrieve relevant evidence using hybrid search
-    # Uses both dense (ChromaDB) + sparse (BM25) + RRF fusion
-    filter_metadata = {
-        "$and": [
-            {"company_id": {"$eq": company_id}},
-            {"dimension":  {"$eq": dimension}},
-        ]
-    }
-
-    retrieved_docs = retriever.retrieve(
-        query=query,
-        k=top_k,
-        filter_metadata=filter_metadata,
+    # Step 2 — Retrieve relevant evidence
+    # If retriever is HyDERetriever:
+    #   → generates a hypothetical document via LLM using score/level/keywords
+    #   → blends hypothesis with original query
+    #   → then runs the same HybridRetriever (dense + BM25 + RRF) underneath
+    # If retriever is HybridRetriever:
+    #   → runs dense + BM25 + RRF directly (no hypothesis step)
+    retrieved_docs = await retriever.retrieve(      # ← await added (HyDERetriever is async)
+        query           = query,
+        dimension       = dimension,                # ← HyDE uses this for hypothesis prompt
+        score           = score,                    # ← HyDE uses this for hypothesis prompt
+        level_name      = level_name,               # ← HyDE uses this for hypothesis prompt
+        keywords        = rubric_keywords,          # ← HyDE uses this for hypothesis prompt
+        k               = top_k,
+        filter_metadata = {"company_id": company_id},
     )
 
     logger.info(
