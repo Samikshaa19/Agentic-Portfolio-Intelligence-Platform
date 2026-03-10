@@ -322,3 +322,40 @@ class APIClient:
         response = requests.get(f"{self.base_url}/sectors", timeout=10)
         result = self._handle_response(response)
         return result if isinstance(result, list) else []
+
+    def get_justification(self, company_id: str, dimension: str) -> Dict[str, Any]:
+        """POST /rag/justify — RAG-generated score justification for one dimension."""
+        response = requests.post(
+            f"{self.base_url}/rag/justify",
+            json={"company_id": company_id, "dimension": dimension},
+            timeout=120,
+        )
+        return self._handle_response(response)
+
+    def get_ic_prep(self, company_id: str) -> Dict[str, Any]:
+        """POST /rag/ic-prep — full IC Meeting Package across all 7 dimensions."""
+        response = requests.post(
+            f"{self.base_url}/rag/ic-prep",
+            json={"company_id": company_id},
+            timeout=300,
+        )
+        return self._handle_response(response)
+
+    def search_evidence(
+        self,
+        query: str,
+        company_id: str = "",
+        dimension: str = "",
+        min_confidence: float = 0.0,
+    ) -> Dict[str, Any]:
+        """GET /rag/search — hybrid evidence search (dense + BM25 RRF)."""
+        params: Dict[str, Any] = {"query": query}
+        if company_id:     params["company_id"]      = company_id
+        if dimension:      params["dimension"]        = dimension
+        if min_confidence: params["min_confidence"]   = min_confidence
+        response = requests.get(
+            f"{self.base_url}/rag/search",
+            params=params,
+            timeout=30,
+        )
+        return self._handle_response(response)
