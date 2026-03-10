@@ -16,7 +16,7 @@ import structlog
 
 from app.services.justification.generate_justification import generate_justification
 from app.services.retrieval.hybrid import HybridRetriever, HyDERetriever
-from app.services.llm.router import LLMRouter
+from app.services.llm.router import ModelRouter
 
 logger = structlog.get_logger()
 
@@ -24,7 +24,7 @@ router = APIRouter(tags=["Justification"])
 
 
 _hybrid_retriever = HybridRetriever()
-_router           = LLMRouter()
+_router           = ModelRouter()
 _retriever        = HyDERetriever(base_retriever=_hybrid_retriever, router=_router)
 
 

@@ -160,6 +160,7 @@ class HybridRetriever:
         query: str,
         k: int = 10,
         filter_metadata: Optional[Dict] = None,
+        **kwargs,  
     ) -> List[RetrievedDocument]:
         """
         Hybrid search: dense + sparse → RRF fusion.
