@@ -34,18 +34,24 @@ def _identify_strengths(
     Returns up to 3 strings sorted by level descending, e.g.:
       "Data Infrastructure: Level 5 (Excellent) - 4 evidence items"
     """
-    strengths = []
+    # Collect strengths with their level for sorting
+    strength_items = []
 
     for dim, j in justifications.items():
         if j.level >= 4 and j.evidence_strength in ["strong", "moderate"]:
             evidence_count = len(j.cited_evidence) if hasattr(j, "cited_evidence") else 0
-            strengths.append(
-                f"{dim.replace('_', ' ').title()}: Level {j.level} ({j.level_name})"
+            # Handle both enum and int types for level
+            level_int = int(j.level) if hasattr(j.level, 'value') else j.level
+            level_name = j.level.name_label if hasattr(j.level, 'name_label') else j.level_name
+            strength_str = (
+                f"{dim.replace('_', ' ').title()}: Level {level_int} ({level_name})"
                 f" - {evidence_count} evidence items"
             )
+            strength_items.append((level_int, strength_str))
 
     # Sort by level descending — Level 5 before Level 4
-    strengths.sort(key=lambda x: -int(x.split("Level ")[1][0]))
+    strength_items.sort(key=lambda x: -x[0])
+    strengths = [item[1] for item in strength_items]
 
     logger.info("strengths_identified", count=len(strengths[:3]))
     return strengths[:3]
