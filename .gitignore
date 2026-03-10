@@ -37,3 +37,4 @@ venv/
 
 # Local data directories
 data/
+chroma_data/

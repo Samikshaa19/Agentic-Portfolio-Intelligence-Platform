@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from app.services.integration.cs2_client import CS2Client
 from app.services.retrieval.hybrid import HybridRetriever
 from app.services.retrieval.dimension_mapper import get_category_for_source
+from app.services.collection.analyst_notes import AnalystNotesCollector
 
 import structlog
 
@@ -31,6 +32,16 @@ TARGET_COMPANIES = {
 
 CHROMA_PERSIST_DIR = "./chroma_data"
 CS3_BASE_URL       = "http://localhost:8000"
+
+ALL_DIMENSIONS = [
+    "data_infrastructure",
+    "ai_governance",
+    "technology_stack",
+    "talent",
+    "leadership",
+    "use_case_portfolio",
+    "culture",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -82,18 +93,47 @@ async def index_company(
     return indexed
 
 
+def index_sec_chunks(retriever: HybridRetriever) -> None:
+    """Index real SEC filing chunks for all companies and dimensions."""
+    collector = AnalystNotesCollector(retriever)
+
+    for ticker, company_id in TARGET_COMPANIES.items():
+        for dim in ALL_DIMENSIONS:
+            note_ids = collector.load_from_sec_filings(
+                ticker=ticker,
+                company_id=company_id,
+                dimension=dim,
+                assessor="indexer",
+            )
+            print(f"  {ticker} / {dim}: {len(note_ids)} SEC chunks indexed")
+
+        # Also index leadership profiles
+        exec_ids = collector.load_from_leadership_signals(
+            ticker=ticker,
+            company_id=company_id,
+            assessor="indexer",
+        )
+        print(f"  {ticker} / leadership profiles: {len(exec_ids)} executives indexed")
+
+
 async def main() -> None:
     retriever = HybridRetriever(persist_dir=CHROMA_PERSIST_DIR)
 
+    # Step 1: Index CS2 signals from API
+    print("\n=== Step 1: Indexing CS2 signals ===")
     async with CS2Client(base_url=CS3_BASE_URL) as client:
         total = 0
         for ticker, company_id in TARGET_COMPANIES.items():
             count = await index_company(ticker, company_id, client, retriever)
             total += count
             print(f"  {ticker}: {count} documents indexed")
+    print(f"CS2 total indexed: {total} documents")
 
-    print(f"\nTotal indexed: {total} documents")
-    print(f"ChromaDB location: {CHROMA_PERSIST_DIR}")
+    # Step 2: Index real SEC filing chunks
+    print("\n=== Step 2: Indexing SEC filing chunks ===")
+    index_sec_chunks(retriever)
+
+    print(f"\nAll done. ChromaDB location: {CHROMA_PERSIST_DIR}")
 
 
 if __name__ == "__main__":
