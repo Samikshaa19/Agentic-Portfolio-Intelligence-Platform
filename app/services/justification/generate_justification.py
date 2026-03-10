@@ -38,7 +38,7 @@ async def generate_justification(
     level_name: str,
     rubric_criteria: str,
     rubric_keywords: List[str],
-    retriever: Union[HybridRetriever, HyDERetriever],
+    retriever: Union[HybridRetriever, HyDERetriever],  # ← accepts both
     gaps: Optional[List[str]] = None,
     evidence_strength: str = "moderate",
     top_k: int = 15,
@@ -82,15 +82,19 @@ async def generate_justification(
     #   → then runs the same HybridRetriever (dense + BM25 + RRF) underneath
     # If retriever is HybridRetriever:
     #   → runs dense + BM25 + RRF directly (no hypothesis step)
-    retrieved_docs = await retriever.retrieve(      # ← await added (HyDERetriever is async)
+    # HyDERetriever.retrieve() is async; HybridRetriever.retrieve() is sync
+    # Use inspect to handle both without changing either class
+    import inspect
+    _call = retriever.retrieve(
         query           = query,
-        dimension       = dimension,                # ← HyDE uses this for hypothesis prompt
-        score           = score,                    # ← HyDE uses this for hypothesis prompt
-        level_name      = level_name,               # ← HyDE uses this for hypothesis prompt
-        keywords        = rubric_keywords,          # ← HyDE uses this for hypothesis prompt
+        dimension       = dimension,
+        score           = score,
+        level_name      = level_name,
+        keywords        = rubric_keywords,
         k               = top_k,
         filter_metadata = {"company_id": company_id},
     )
+    retrieved_docs = await _call if inspect.isawaitable(_call) else _call
 
     logger.info(
         "justification_evidence_retrieved",
