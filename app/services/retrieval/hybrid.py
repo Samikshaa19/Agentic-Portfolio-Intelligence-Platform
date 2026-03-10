@@ -39,6 +39,12 @@ class HybridRetriever:
         self._corpus   = []
         self._doc_ids  = []
         self._metadata = []
+        existing = self._collection.get(include=["documents", "metadatas"])
+        if existing["documents"]:
+            self._corpus   = existing["documents"]
+            self._doc_ids  = existing["ids"]
+            self._metadata = existing["metadatas"]
+            self._bm25     = BM25Okapi([c.lower().split() for c in self._corpus])
 
     def index_documents(self, documents: List[Dict[str, Any]]) -> int:
         contents  = [d["content"]          for d in documents]
