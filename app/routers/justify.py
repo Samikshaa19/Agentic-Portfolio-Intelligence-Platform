@@ -15,14 +15,17 @@ from pydantic import BaseModel
 import structlog
 
 from app.services.justification.generate_justification import generate_justification
-from app.services.retrieval.hybrid import HybridRetriever
+from app.services.retrieval.hybrid import HybridRetriever, HyDERetriever
+from app.services.llm.router import LLMRouter
 
 logger = structlog.get_logger()
 
 router = APIRouter(tags=["Justification"])
 
-# Shared retriever instance — reused across requests
-_retriever = HybridRetriever()
+
+_hybrid_retriever = HybridRetriever()
+_router           = LLMRouter()
+_retriever        = HyDERetriever(base_retriever=_hybrid_retriever, router=_router)
 
 
 # ── Request / Response models ─────────────────────────────────────────────────
