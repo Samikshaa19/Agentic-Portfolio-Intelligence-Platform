@@ -6,7 +6,7 @@ from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
 
-from app.routers import assessments, companies, dimension_scores, industries, health, documents, signal, scoring, search, justify,ic_prep
+from app.routers import assessments, companies, dimension_scores, industries, health, documents, signal, scoring, search, justify, justify_stream, ic_prep
 from app.errors import (
     http_exception_handler,
     validation_exception_handler,
@@ -68,6 +68,7 @@ app.include_router(documents.router, prefix="/api/v1")
 app.include_router(signal.router, prefix="/api/v1")
 app.include_router(scoring.router, prefix="/api/v1")
 app.include_router(justify.router, prefix="/api/v1")
+app.include_router(justify_stream.router, prefix="/api/v1")
 app.include_router(search.router, prefix="/api/v1")
 app.include_router(ic_prep.router, prefix="/api/v1")  
 

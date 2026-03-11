@@ -48,6 +48,7 @@ dependencies = [
     "litellm (>=1.81.16,<2.0.0)",
     "sentence-transformers (>=5.2.3,<6.0.0)",
     "chromadb (>=1.5.2,<2.0.0)",
+    "sse-starlette (>=3.3.2,<4.0.0)",
 ]
 
 [tool.poetry]
