@@ -34,7 +34,7 @@ TARGET_COMPANIES = {
 
 }
 
-CHROMA_PERSIST_DIR = "./chroma_data"
+CHROMA_PERSIST_DIR = str(Path(__file__).parent.parent / "chroma_data")
 CS3_BASE_URL       = "http://localhost:8000"
 
 ALL_DIMENSIONS = [
@@ -84,6 +84,7 @@ async def index_company(
             "content":  ev.content,
             "metadata": {
                 "company_id":      ev.company_id,
+                "ticker":          ticker,
                 "source_type":     ev.source_type.value,
                 "signal_category": ev.signal_category.value,
                 "dimension":       primary_dim,

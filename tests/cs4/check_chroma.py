@@ -1,17 +1,23 @@
 import chromadb
 from chromadb.config import Settings
+from pathlib import Path
 
+CHROMA_PATH = str(Path(__file__).parent.parent.parent / "chroma_data")
 client = chromadb.PersistentClient(
-    path="./chroma_data",
+    path=CHROMA_PATH,
     settings=Settings(anonymized_telemetry=False),
 )
 
 collection = client.get_or_create_collection("pe_evidence")
 
 print(f"Total documents in ChromaDB: {collection.count()}")
+print(f"Reading from: {CHROMA_PATH}")
+print(client.list_collections())
+results = collection.get(limit=1, include=["metadatas"])
+print(results["metadatas"][0]["company_id"])
 
 # Check NVDA specifically
-nvda_id = "0c5c7684-48a4-4e3c-8e24-98c96a18f2f0"
+nvda_id = "cc9e0401-3f70-4eaa-bf4f-42786881c777"
 results = collection.get(
     where={"company_id": {"$eq": nvda_id}},
     include=["documents", "metadatas"]
