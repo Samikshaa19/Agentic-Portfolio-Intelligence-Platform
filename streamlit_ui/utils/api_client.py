@@ -384,6 +384,50 @@ class APIClient:
         )
         return self._handle_response(response)
 
+    def get_justification_stream(self, company_id: str, dimension: str,
+                                 score: float, level: int, level_name: str,
+                                 rubric_criteria: str, rubric_keywords: list,
+                                 top_k: int = 15):
+        """
+        POST /api/v1/justify/stream — SSE streaming version.
+
+        Yields tuples of (event_type, data) for each SSE event.
+        """
+        import json
+
+        response = requests.post(
+            f"{self.base_url}/justify/stream",
+            json={
+                "company_id":      company_id,
+                "dimension":       dimension,
+                "score":           score,
+                "level":           level,
+                "level_name":      level_name,
+                "rubric_criteria": rubric_criteria,
+                "rubric_keywords": rubric_keywords,
+                "top_k":           top_k,
+            },
+            stream=True,
+            timeout=120,
+        )
+
+        for line in response.iter_lines():
+            if not line:
+                continue
+
+            line = line.decode('utf-8')
+
+            # Parse SSE format: "event: xyz" or "data: {...}"
+            if line.startswith('event:'):
+                event_type = line.split(':', 1)[1].strip()
+            elif line.startswith('data:'):
+                data_str = line.split(':', 1)[1].strip()
+                try:
+                    data = json.loads(data_str)
+                    yield (event_type if 'event_type' in locals() else 'message', data)
+                except json.JSONDecodeError:
+                    continue
+
     def search_evidence(
         self,
         query: str,
