@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from app.services.retrieval.hybrid import HybridRetriever
 
 logger = structlog.get_logger()
+from app.services.justification.llm_orchestration import sanitize_input
 
 router = APIRouter(prefix="/search", tags=["Search"])
 
@@ -41,7 +42,6 @@ def _format_result(doc) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
-
 @router.get(
     "",
     summary="Search evidence chunks in ChromaDB",
@@ -49,7 +49,7 @@ def _format_result(doc) -> Dict[str, Any]:
 )
 def search_evidence(
     query:      str           = Query(..., description="Natural language search query"),
-    company_id: str           = Query(..., description="Company UUID to filter results"),
+    company_id: str           = Query("", description="Company UUID or ticker to filter results"),
     dimension:  Optional[str] = Query(None, description="Dimension to filter e.g. ai_governance"),
     top_k:      int           = Query(10, ge=1, le=50, description="Number of results to return"),
 ):
@@ -63,15 +63,20 @@ def search_evidence(
         GET /api/v1/search?query=AI+governance+policy&company_id=0c5c7684-...&dimension=ai_governance
     """
     try:
-        if dimension:
+        # Build filter - use company_id field for filtering
+        if company_id and dimension:
             filter_metadata: Dict = {
                 "$and": [
                     {"company_id": {"$eq": company_id}},
                     {"dimension":  {"$eq": dimension}},
                 ]
             }
-        else:
+        elif company_id:
             filter_metadata: Dict = {"company_id": {"$eq": company_id}}
+        elif dimension:
+            filter_metadata: Dict = {"dimension": {"$eq": dimension}}
+        else:
+            filter_metadata: Dict = {}
 
         results = _retriever.retrieve(
             query=query,

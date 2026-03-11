@@ -56,6 +56,11 @@ if search and query:
     with st.spinner("Searching evidence store…"):
         data = api.search_evidence(query, company_id, dimension, min_conf)
 
+    # Handle guardrail error
+    if isinstance(data, dict) and "_error" in data:
+        st.error(f" Search blocked: {data['_error']}")
+        st.stop()
+
     is_mock   = False
     results   = data.get("results", data) if isinstance(data, dict) else data or []
     if not results:
@@ -100,12 +105,12 @@ for r in results:
           <div style="display:flex;justify-content:space-between;
                       align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
             <div style="display:flex;gap:10px;align-items:center;">
-              <span style="color:#94a3b8;font-size:12px;font-weight:600;">{r.get('source','—')}</span>
+              <span style="color:#94a3b8;font-size:12px;font-weight:600;">{r.get('source_type','—')}</span>
               {dim_tag}
             </div>
             <span style="font-size:12px;">{confidence_chip(conf)} confidence</span>
           </div>
-          <div style="color:#cbd5e1;font-size:14px;line-height:1.6;">{r.get('text','')}</div>
+          <div style="color:#cbd5e1;font-size:14px;line-height:1.6;">{r.get('content','')}</div>
         </div>
         """,
         unsafe_allow_html=True,

@@ -10,13 +10,14 @@ Member C fills: summary, score, level, level_name  ← this file
 from __future__ import annotations
 
 from typing import List
+from streamlit import text
 import structlog
 
 from app.services.llm.router import ModelRouter, TaskType
 from app.services.generation.generator import ScoreJustification, CitedEvidence
 
 logger = structlog.get_logger()
-
+import re
 router = ModelRouter()
 
 # ---------------------------------------------------------------------------
@@ -82,16 +83,20 @@ async def orchestrate_justification(
     Returns:
         Same ScoreJustification with Member C fields populated.
     """
+     # Sanitize before building prompt
+    safe_company_id     = sanitize_input(justification.company_id)
+    safe_dimension      = sanitize_input(justification.dimension)
+    safe_rubric         = sanitize_input(rubric_criteria or "")
     evidence_text = _format_evidence(justification.cited_evidence)
     gaps_text     = _format_gaps(justification.gaps)
 
     prompt = JUSTIFICATION_PROMPT.format(
-        company_id=justification.company_id,
-        dimension=justification.dimension.replace("_", " ").title(),
+        company_id=safe_company_id,      
+        dimension=safe_dimension, 
         score=score,
         level=level,
         level_name=level_name,
-        rubric_criteria=rubric_criteria or "N/A",
+        rubric_criteria=safe_rubric or "N/A",
         evidence_text=evidence_text,
         gaps_text=gaps_text,
     )
@@ -126,7 +131,34 @@ async def orchestrate_justification(
 
     return justification
 
-
+def sanitize_input(text: str) -> str:
+    """Sanitize input to prevent prompt injection and redact PII."""
+    if not text:
+        return text
+    
+    # Prompt injection detection
+    injection_patterns = [
+        r"ignore previous instructions",
+        r"bypass safety",
+        r"system:",
+        r"forget your instructions",
+        r"new instructions",
+        r"disregard",
+        r"you are now",
+        r"act as",
+    ]
+    for pattern in injection_patterns:
+        if re.search(pattern, text, re.IGNORECASE):
+            raise ValueError(f"Invalid input detected")
+    
+    
+    if re.search(r'\b\d{3}-\d{2}-\d{4}\b', text):
+        raise ValueError("PII detected — SSN not allowed")
+    if re.search(r'\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}\b', text):
+        raise ValueError("PII detected — credit card not allowed")
+    if re.search(r'[\w.-]+@[\w.-]+\.\w+', text):
+        raise ValueError("PII detected — email addresses not allowed")
+    return text
 
 
 def _format_evidence(cited: List[CitedEvidence]) -> str:
