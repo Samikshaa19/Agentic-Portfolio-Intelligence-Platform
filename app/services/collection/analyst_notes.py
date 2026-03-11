@@ -122,13 +122,14 @@ class AnalystNotesCollector:
         ts = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f")
         return f"{prefix}_{company_id}_{ts}"
 
-    def _index(self, note: AnalystNote) -> None:
+    def _index(self, note: AnalystNote, ticker: str = "") -> None:
         """Build the ChromaDB doc dict and push it."""
         doc = {
             "doc_id":   note.note_id,
             "content":  note.content,
             "metadata": {
                 "company_id":        note.company_id,
+                "ticker":            ticker,
                 "source_type":       note.note_type.value,
                 "dimension":         note.dimension,
                 "confidence":        note.confidence,
@@ -224,7 +225,7 @@ class AnalystNotesCollector:
                 document_name= f"{ticker}_{filing_type}_{accession}",
                 confidence=    0.95,
             )
-            self._index(note)
+            self._index(note, ticker=ticker)
             note_ids.append(note_id)
 
         self.logger.info(
@@ -330,7 +331,7 @@ class AnalystNotesCollector:
                 interviewee_title=title,
                 confidence=       float(confidence) if confidence else 0.85,
             )
-            self._index(note)
+            self._index(note, ticker=ticker)
             note_ids.append(note_id)
 
         self.logger.info(
