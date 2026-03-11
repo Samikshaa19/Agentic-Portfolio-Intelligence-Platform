@@ -1,11 +1,3 @@
-"""
-Your contribution to services/llm/router.py
-Member A — Budget Tracker (DailyBudget dataclass)
-
-This sits inside the shared router.py file.
-The rest of the file (TaskType, ModelConfig, MODEL_ROUTING, ModelRouter)
-is written by Members B and C.
-"""
 from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
