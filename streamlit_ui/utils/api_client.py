@@ -1,7 +1,15 @@
+from urllib import response
+
+from fastapi import params
+from litellm import query
 import requests
 from typing import Dict, Any, Optional, List
 import streamlit as st
 from datetime import datetime
+
+from app.models import dimension
+
+from app.models import dimension
 
 class APIClient:
     
@@ -384,21 +392,73 @@ class APIClient:
         )
         return self._handle_response(response)
 
-    def search_evidence(
-        self,
-        query: str,
-        company_id: str = "",
-        dimension: str = "",
-        min_confidence: float = 0.0,
-    ) -> Dict[str, Any]:
-        """GET /api/v1/search — real endpoint, live now."""
-        params: Dict[str, Any] = {"query": query}
-        if company_id:     params["company_id"]     = company_id
-        if dimension:      params["dimension"]       = dimension
-        if min_confidence: params["min_confidence"]  = min_confidence
-        response = requests.get(
-            f"{self.base_url}/search",   # ← correct path, no /rag/ prefix
-            params=params,
-            timeout=30,
+    def get_justification_stream(self, company_id: str, dimension: str,
+                                 score: float, level: int, level_name: str,
+                                 rubric_criteria: str, rubric_keywords: list,
+                                 top_k: int = 15):
+        """
+        POST /api/v1/justify/stream — SSE streaming version.
+
+        Yields tuples of (event_type, data) for each SSE event.
+        """
+        import json
+
+        response = requests.post(
+            f"{self.base_url}/justify/stream",
+            json={
+                "company_id":      company_id,
+                "dimension":       dimension,
+                "score":           score,
+                "level":           level,
+                "level_name":      level_name,
+                "rubric_criteria": rubric_criteria,
+                "rubric_keywords": rubric_keywords,
+                "top_k":           top_k,
+            },
+            stream=True,
+            timeout=120,
         )
+
+        for line in response.iter_lines():
+            if not line:
+                continue
+
+            line = line.decode('utf-8')
+
+            # Parse SSE format: "event: xyz" or "data: {...}"
+            if line.startswith('event:'):
+                event_type = line.split(':', 1)[1].strip()
+            elif line.startswith('data:'):
+                data_str = line.split(':', 1)[1].strip()
+                try:
+                    data = json.loads(data_str)
+                    yield (event_type if 'event_type' in locals() else 'message', data)
+                except json.JSONDecodeError:
+                    continue
+
+    # def search_evidence(
+    #     self,
+    #     query: str,
+    #     company_id: str = "",
+    #     dimension: str = "",
+    #     min_confidence: float = 0.0,
+    # ) -> Dict[str, Any]:
+    #     """GET /api/v1/search — real endpoint, live now."""
+    #     params: Dict[str, Any] = {"query": query}
+    #     if company_id:     params["company_id"]     = company_id
+    #     if dimension:      params["dimension"]       = dimension
+    #     if min_confidence: params["min_confidence"]  = min_confidence
+    #     response = requests.get(
+    #         f"{self.base_url}/search",   # ← correct path, no /rag/ prefix
+    #         params=params,
+    #         timeout=30,
+    #     )
+    #     return self._handle_response(response)
+    def search_evidence(self, query, company_id="", dimension="", min_confidence=0.0):
+        params = {"query": query}
+        if company_id: params["company_id"] = company_id
+        if dimension:  params["dimension"]  = dimension
+        response = requests.get(f"{self.base_url}/search", params=params, timeout=30)
+        if response.status_code == 400:
+            return {"_error": response.json().get("detail", "Invalid input detected")}
         return self._handle_response(response)

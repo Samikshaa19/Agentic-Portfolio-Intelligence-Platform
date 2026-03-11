@@ -46,7 +46,7 @@ def _parse_level_from_str(level_str: str) -> int:
 st.title("🔍 Score Justification")
 st.caption("RAG-powered explanation of why a company received a specific dimension score.")
 
-col1, col2, col3 = st.columns([2, 3, 2])
+col1, col2, col3, col4 = st.columns([2, 3, 1, 1])
 with col1:
     ticker = st.text_input(
         "Ticker",
@@ -64,7 +64,10 @@ with col2:
     )
 with col3:
     st.markdown("<div style='padding-top:28px'/>", unsafe_allow_html=True)
-    generate = st.button("Generate Justification", type="primary", use_container_width=True)
+    use_streaming = st.checkbox("Stream", value=True, help="Stream LLM response in real-time")
+with col4:
+    st.markdown("<div style='padding-top:28px'/>", unsafe_allow_html=True)
+    generate = st.button("Generate", type="primary", use_container_width=True)
 
 if not ticker:
     st.info("Enter a ticker and dimension, then click **Generate Justification**.")
@@ -107,9 +110,26 @@ if generate or auto_run:
     rubric_keywords = [w.lower() for w in rubric_criteria.replace(",", "").split()
                        if len(w) > 4][:10]
 
-    # Step 2 — call justify
-    with st.spinner("Retrieving evidence and generating justification…"):
-        data = api.get_justification(
+    # Step 2 — call justify (streaming or non-streaming)
+    if use_streaming:
+        # SSE Streaming version
+        progress_placeholder = st.empty()
+        summary_placeholder = st.empty()
+
+        full_summary = ""
+        final_data = {
+            "company_id": company_id,
+            "dimension": dimension,
+            "score": raw_score,
+            "level": level,
+            "level_name": level_name,
+            "cited_evidence": [],
+            "gaps": [],
+            "evidence_strength": "moderate",
+            "summary": ""
+        }
+
+        for event_type, event_data in api.get_justification_stream(
             company_id      = company_id,
             dimension       = dimension,
             score           = raw_score,
@@ -117,7 +137,47 @@ if generate or auto_run:
             level_name      = level_name,
             rubric_criteria = rubric_criteria,
             rubric_keywords = rubric_keywords,
-        )
+        ):
+            # Update progress messages
+            if event_type == 'progress':
+                progress_placeholder.info(f"🔄 {event_data.get('message', '')}")
+
+            # Stream LLM tokens
+            elif event_type == 'token':
+                full_summary += event_data.get('token', '')
+                summary_placeholder.markdown(full_summary)
+
+            # Complete event with final data
+            elif event_type == 'complete':
+                final_data['summary'] = event_data.get('summary', full_summary)
+                final_data['cited_evidence'] = event_data.get('cited_evidence', [])
+                final_data['gaps'] = event_data.get('gaps', [])
+                final_data['evidence_strength'] = event_data.get('evidence_strength', 'moderate')
+                progress_placeholder.success("✅ Justification complete!")
+
+            # Error handling
+            elif event_type == 'error':
+                st.error(f"❌ Error: {event_data.get('error', 'Unknown error')}")
+                st.stop()
+
+        # Clear progress only, keep summary visible
+        progress_placeholder.empty()
+
+        # Use streamed data directly (don't reload!)
+        data = final_data
+
+    else:
+        # Non-streaming version (original)
+        with st.spinner("Retrieving evidence and generating justification…"):
+            data = api.get_justification(
+                company_id      = company_id,
+                dimension       = dimension,
+                score           = raw_score,
+                level           = level,
+                level_name      = level_name,
+                rubric_criteria = rubric_criteria,
+                rubric_keywords = rubric_keywords,
+            )
 
     if not data:
         st.error(
