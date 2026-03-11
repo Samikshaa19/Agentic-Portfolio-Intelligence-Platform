@@ -198,6 +198,7 @@ SOURCE_TO_SIGNAL: Dict[str, SignalSource] = {
     "google_patents":           SignalSource.GOOGLE_PATENTS,
     "tech_stack_scrape":        SignalSource.TECH_STACK_SCRAPE,
     "glassdoor":                SignalSource.GLASSDOOR,
+    "glassdoor_reviews":        SignalSource.GLASSDOOR_REVIEWS,
     "board_composition":        SignalSource.BOARD_COMPOSITION,
     "company_website":          SignalSource.COMPANY_WEBSITE,
 }
