@@ -16,6 +16,8 @@ from app.services.integration.cs2_client import CS2Client
 from app.services.retrieval.hybrid import HybridRetriever
 from app.services.retrieval.dimension_mapper import get_category_for_source
 from app.services.collection.analyst_notes import AnalystNotesCollector
+from app.services.retrieval.dimension_mapper import get_category_for_source, get_primary_dimension
+
 
 import structlog
 
@@ -26,11 +28,13 @@ logger = structlog.get_logger()
 # ---------------------------------------------------------------------------
 
 TARGET_COMPANIES = {
-    "JPM": "0c5c7684-48a4-4e3c-8e24-98c96a18f2f0",
-    "CAT": "c1a3b2f4-1111-4a8c-9c01-000000000001",
+    #"JPM": "0c5c7684-48a4-4e3c-8e24-98c96a18f2f0",
+    # "CAT": "c1a3b2f4-1111-4a8c-9c01-000000000001",
+    "NVDA":"cc9e0401-3f70-4eaa-bf4f-42786881c777"
+
 }
 
-CHROMA_PERSIST_DIR = "./chroma_data"
+CHROMA_PERSIST_DIR = str(Path(__file__).parent.parent / "chroma_data")
 CS3_BASE_URL       = "http://localhost:8000"
 
 ALL_DIMENSIONS = [
@@ -70,7 +74,8 @@ async def index_company(
     for ev in evidence_list:
         # Map source_type → signal_category → primary dimension
         try:
-            primary_dim = get_category_for_source(ev.source_type).value
+            signal_cat = get_category_for_source(ev.source_type)
+            primary_dim = get_primary_dimension(signal_cat).value
         except Exception:
             primary_dim = "data_infrastructure"
 
@@ -79,6 +84,7 @@ async def index_company(
             "content":  ev.content,
             "metadata": {
                 "company_id":      ev.company_id,
+                "ticker":          ticker,
                 "source_type":     ev.source_type.value,
                 "signal_category": ev.signal_category.value,
                 "dimension":       primary_dim,
