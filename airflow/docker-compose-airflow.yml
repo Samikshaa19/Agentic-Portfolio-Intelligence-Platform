@@ -1,11 +1,10 @@
 # docker-compose-airflow.yml
-# Apache Airflow Setup for SEC EDGAR Pipeline
+# Apache Airflow Setup for SEC EDGAR Pipeline + CS4 Evidence Indexing
 
 version: '3.8'
 
 x-airflow-common:
   &airflow-common
-  # image: apache/airflow:2.8.1-python3.11
   build:
     context: .
     dockerfile: Dockerfile
@@ -18,24 +17,32 @@ x-airflow-common:
     AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
     AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session'
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
+    AIRFLOW__CORE__DAGBAG_IMPORT_TIMEOUT: 300
+    AIRFLOW__SCHEDULER__DAG_FILE_PROCESSOR_TIMEOUT: 300
     PYTHONPATH: /opt/airflow/project
-    # Python path for your project
-    # PYTHONPATH: /opt/airflow/dags/pe-org-air-platform
-    
-    # ⚠️ CHANGED: Use env vars from .env file (no hardcoded values)
+
+    # Existing connections
     AIRFLOW_CONN_SNOWFLAKE_DEFAULT: ${AIRFLOW_CONN_SNOWFLAKE_DEFAULT}
     AIRFLOW_CONN_AWS_DEFAULT: ${AIRFLOW_CONN_AWS_DEFAULT}
     AIRFLOW_VAR_S3_BUCKET: ${AIRFLOW_VAR_S3_BUCKET}
-    AIRFLOW__CORE__DAGBAG_IMPORT_TIMEOUT: 300  # Increase this too
-    AIRFLOW__SCHEDULER__DAG_FILE_PROCESSOR_TIMEOUT: 300  # ← CHANGE TO THIS
-    
+
+    # ── CHANGE 1: CS4 evidence indexing config ────────────────────────────
+    # CS2 API base — where to fetch unindexed evidence from
+    CS2_API_BASE: ${CS2_API_BASE:-http://host.docker.internal:8000/api/v1}
+    # ChromaDB persist directory inside the container
+    CS4_CHROMA_DIR: /opt/airflow/chroma_db
+    # How many evidence chunks to index per batch
+    INDEX_BATCH_SIZE: ${INDEX_BATCH_SIZE:-100}
+
   volumes:
     - ./dags:/opt/airflow/dags
     - ./logs:/opt/airflow/logs
     - ./plugins:/opt/airflow/plugins
-    # - ../:/opt/airflow/dags/pe-org-air-platform  
     - ../:/opt/airflow/project
-    - /tmp/airflow:/tmp/airflow  # For temporary SEC downloads
+    - /tmp/airflow:/tmp/airflow
+    # ── CHANGE 2: Mount ChromaDB so data persists across container restarts ──
+    - chroma-db-volume:/opt/airflow/chroma_db
+
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on:
     &airflow-common-depends-on
@@ -50,7 +57,7 @@ services:
       POSTGRES_PASSWORD: airflow
       POSTGRES_DB: airflow
     ports:
-      - "5433:5432"  # ✅ ADDED: Changed from 5432:5432 to avoid conflict
+      - "5433:5432"
     volumes:
       - postgres-db-volume:/var/lib/postgresql/data
     healthcheck:
@@ -92,6 +99,23 @@ services:
       airflow-init:
         condition: service_completed_successfully
 
+  # ── CHANGE 4: Install CS4 dependencies into Airflow container ───────────────
+  airflow-pip-install:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        pip install --no-deps \
+          chromadb \
+          sentence-transformers \
+          rank-bm25 \
+          structlog
+        echo "CS4 dependencies installed"
+    restart: "no"
+    depends_on:
+      <<: *airflow-common-depends-on
+
   airflow-init:
     <<: *airflow-common
     entrypoint: /bin/bash
@@ -125,3 +149,5 @@ services:
 
 volumes:
   postgres-db-volume:
+  # ── CHANGE 3: Named volume for ChromaDB so evidence survives restarts ──────
+  chroma-db-volume:
