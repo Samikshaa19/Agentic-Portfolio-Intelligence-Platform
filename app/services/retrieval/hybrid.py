@@ -266,6 +266,12 @@ class HyDERetriever:
           2. Blend it with the original query
           3. Run hybrid (dense+sparse) search with the blended query
         """
+        # Convert keywords to list if string
+        if isinstance(keywords, str):
+            keywords = [kw.strip() for kw in keywords.split(",")] if keywords else []
+        elif not isinstance(keywords, list):
+            keywords = []
+
         # Step 1: Generate hypothesis
         hypothesis = await self._generate_hypothesis(
             dimension=dimension,
