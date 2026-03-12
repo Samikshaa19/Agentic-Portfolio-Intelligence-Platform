@@ -331,50 +331,11 @@ class APIClient:
         result = self._handle_response(response)
         return result if isinstance(result, list) else []
 
-    # def get_justification(self, company_id: str, dimension: str) -> Dict[str, Any]:
-    #     """POST /rag/justify — RAG-generated score justification for one dimension."""
-    #     response = requests.post(
-    #         f"{self.base_url}/rag/justify",
-    #         json={"company_id": company_id, "dimension": dimension},
-    #         timeout=120,
-    #     )
-    #     return self._handle_response(response)
-
-    # def get_ic_prep(self, company_id: str) -> Dict[str, Any]:
-    #     """POST /rag/ic-prep — full IC Meeting Package across all 7 dimensions."""
-    #     response = requests.post(
-    #         f"{self.base_url}/rag/ic-prep",
-    #         json={"company_id": company_id},
-    #         timeout=300,
-    #     )
-    #     return self._handle_response(response)
-
-    # def search_evidence(
-    #     self,
-    #     query: str,
-    #     company_id: str = "",
-    #     dimension: str = "",
-    #     min_confidence: float = 0.0,
-    # ) -> Dict[str, Any]:
-    #     """GET /rag/search — hybrid evidence search (dense + BM25 RRF)."""
-    #     params: Dict[str, Any] = {"query": query}
-    #     if company_id:     params["company_id"]      = company_id
-    #     if dimension:      params["dimension"]        = dimension
-    #     if min_confidence: params["min_confidence"]   = min_confidence
-    #     response = requests.get(
-    #         f"{self.base_url}/rag/search",
-    #         params=params,
-    #         timeout=30,
-    #     )
-    #     return self._handle_response(response)
-
-    # ── RAG / CS4 endpoints ────────────────────────────────────────────────────
-    # Add these 3 methods at the bottom of the APIClient class.
 
     def get_justification(self, company_id: str, dimension: str,
-                        score: float, level: int, level_name: str,
-                        rubric_criteria: str, rubric_keywords: list,
-                        top_k: int = 15) -> Dict[str, Any]:
+                          score: float, level: int, level_name: str,
+                          rubric_criteria: str, rubric_keywords: list,
+                          top_k: int = 15) -> Dict[str, Any]:
         """POST /api/v1/justify — full payload required by JustifyRequest."""
         response = requests.post(
             f"{self.base_url}/justify",
@@ -436,57 +397,14 @@ class APIClient:
                 except json.JSONDecodeError:
                     continue
 
-    # def search_evidence(
-    #     self,
-    #     query: str,
-    #     company_id: str = "",
-    #     dimension: str = "",
-    #     min_confidence: float = 0.0,
-    # ) -> Dict[str, Any]:
-    #     """GET /api/v1/search — real endpoint, live now."""
-    #     params: Dict[str, Any] = {"query": query}
-    #     if company_id:     params["company_id"]     = company_id
-    #     if dimension:      params["dimension"]       = dimension
-    #     if min_confidence: params["min_confidence"]  = min_confidence
-    #     response = requests.get(
-    #         f"{self.base_url}/search",   # ← correct path, no /rag/ prefix
-    #         params=params,
-    #         timeout=30,
-    #     )
-    #     return self._handle_response(response)
-
-    # OLD duplicate search_evidence method removed - see line 499 for current version
-
-
-    # ── RAG / CS4 endpoints ────────────────────────────────────────────────────
-    # Add these 3 methods at the bottom of the APIClient class.
-
-    def get_justification(self, company_id: str, dimension: str,
-                          score: float, level: int, level_name: str,
-                          rubric_criteria: str, rubric_keywords: list,
-                          top_k: int = 15) -> Dict[str, Any]:
-        """POST /api/v1/justify — full payload required by JustifyRequest."""
-        response = requests.post(
-            f"{self.base_url}/justify",
-            json={
-                "company_id":      company_id,
-                "dimension":       dimension,
-                "score":           score,
-                "level":           level,
-                "level_name":      level_name,
-                "rubric_criteria": rubric_criteria,
-                "rubric_keywords": rubric_keywords,
-                "top_k":           top_k,
-            },
-            timeout=120,
-        )
-        return self._handle_response(response)
-
-    def get_ic_prep(self, company_id: str) -> Dict[str, Any]:
-        """POST /api/v1/rag/ic-prep — IC Meeting Package (CS4, not yet live → returns {})"""
+    def get_ic_prep(self, ticker: str, dimensions: list = None) -> Dict[str, Any]:
+        """POST /api/v1/rag/ic-prep — company_id field accepts ticker directly."""
+        body = {"company_id": ticker}
+        if dimensions:
+            body["focus_dimensions"] = dimensions  # ← matches ICPrepRequest field name
         response = requests.post(
             f"{self.base_url}/rag/ic-prep",
-            json={"company_id": company_id},
+            json=body,
             timeout=300,
         )
         return self._handle_response(response)
