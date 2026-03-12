@@ -411,15 +411,23 @@ class CS1CompanyService:
         if cached:
             return cached
 
-        page, all_items = 1, []
-        while True:
-            result = await self._get(
-                "/industries", params={"page": page, "page_size": 100}
+        try:
+            page, all_items = 1, []
+            while True:
+                result = await self._get(
+                    "/industries", params={"page": page, "page_size": 100}
+                )
+                all_items.extend(result.get("items", []))
+                if page >= result.get("total_pages", 1):
+                    break
+                page += 1
+        except (CS1ClientError, CS1ConnectionError, CS1TimeoutError) as exc:
+            logger.warning(
+                "industry_map_unavailable",
+                error=str(exc),
+                fallback="sector_inferred_from_company_name",
             )
-            all_items.extend(result.get("items", []))
-            if page >= result.get("total_pages", 1):
-                break
-            page += 1
+            return {}
 
         imap: Dict[str, IndustryRecord] = {}
         for item in all_items:
@@ -517,16 +525,23 @@ class CS1CompanyService:
     ) -> CompanyContext:
         industry_id   = str(company.get("industry_id") or "")
         industry      = industry_map.get(industry_id)
-        sector        = industry.sector    if industry else "services"
-        h_r_base      = industry.h_r_base  if industry else 0.0
-        industry_name = industry.name      if industry else "Unknown"
 
-        if not industry:
+        if industry:
+            sector        = industry.sector
+            h_r_base      = industry.h_r_base
+            industry_name = industry.name
+        else:
+            # /industries unavailable — infer sector from company name so that
+            # e.g. "JPMorgan Chase" → "financial_services", "NVIDIA" → "technology"
+            sector        = _infer_sector_from_name(company.get("name", ""))
+            h_r_base      = 0.0
+            industry_name = "(unavailable -- sector inferred from company name)"
             logger.warning(
                 "company_industry_not_in_map",
                 company_id=company.get("id"),
                 ticker=company.get("ticker"),
                 industry_id=industry_id,
+                inferred_sector=sector,
             )
 
         ticker = (company.get("ticker") or "").upper()
@@ -559,6 +574,46 @@ def _normalise(sector: str) -> str:
     'Manufacturing'      → 'manufacturing'
     """
     return sector.lower().strip().replace(" ", "_").replace("-", "_")
+
+
+def _infer_sector_from_name(name: str) -> str:
+    """
+    Infer sector from company name when /industries is unavailable.
+    Used as fallback in _build_context() when the industry_map is empty.
+
+    Matches against common sector-identifying keywords in the company name.
+    Falls back to 'technology' (the most common sector for unknown companies).
+    """
+    n = name.lower()
+    if any(k in n for k in (
+        "bank", "financial", "insurance", "asset", "capital",
+        "investment", "wealth", "mortgage", "credit", "securities",
+        "brokerage", "fund", "trust",
+        # Terms common in major financial institution names that lack the obvious
+        # keywords above (e.g. "JPMorgan Chase", "Goldman Sachs", "Morgan Stanley"):
+        "morgan",     # JP Morgan, Morgan Stanley, Morgan Cazenove, ...
+        "sachs",      # Goldman Sachs
+        "bancorp",    # NBT Bancorp, Truist Bancorp, First Bancorp, ...
+        "bancshares", # First Bancshares, National Bankshares, ...
+        "fargo",      # Wells Fargo
+    )):
+        return "financial_services"
+    if any(k in n for k in (
+        "pharma", "biotech", "health", "medical", "hospital",
+        "therapeutics", "life science", "clinical", "diagnostic",
+    )):
+        return "healthcare"
+    if any(k in n for k in (
+        "retail", "consumer goods", "food", "beverage",
+        "apparel", "clothing", "grocery", "supermarket",
+    )):
+        return "retail"
+    if any(k in n for k in (
+        "manufacturing", "industrial", "auto", "automotive",
+        "aerospace", "defense", "chemical", "steel", "materials",
+    )):
+        return "manufacturing"
+    return "technology"
 
 
 def _detail(response: httpx.Response) -> str:

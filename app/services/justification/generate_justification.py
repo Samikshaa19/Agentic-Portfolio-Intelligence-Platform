@@ -92,7 +92,12 @@ async def generate_justification(
         level_name      = level_name,
         keywords        = rubric_keywords,
         k               = top_k,
-        filter_metadata = {"company_id": company_id},
+        filter_metadata = {
+            "$and": [
+                {"company_id": {"$eq": company_id}},
+                {"dimension":  {"$eq": dimension}},
+            ]
+        },
     )
     retrieved_docs = await _call if inspect.isawaitable(_call) else _call
 

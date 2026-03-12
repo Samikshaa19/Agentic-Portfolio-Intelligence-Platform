@@ -9,6 +9,30 @@ import gc
 import time
 
 
+def _matches_filter(metadata: dict, filter_metadata: dict) -> bool:
+    """
+    Evaluate a ChromaDB-style where clause against a metadata dict.
+    Supports: {"$and": [{"field": {"$eq": val}}, ...]},
+              {"field": {"$eq": val}}, and plain {"field": val} dicts.
+    """
+    if not filter_metadata:
+        return True
+    if "$and" in filter_metadata:
+        return all(_matches_filter(metadata, clause) for clause in filter_metadata["$and"])
+    if "$or" in filter_metadata:
+        return any(_matches_filter(metadata, clause) for clause in filter_metadata["$or"])
+    for key, condition in filter_metadata.items():
+        if isinstance(condition, dict):
+            if "$eq" in condition and metadata.get(key) != condition["$eq"]:
+                return False
+            if "$ne" in condition and metadata.get(key) == condition["$ne"]:
+                return False
+        else:
+            if metadata.get(key) != condition:
+                return False
+    return True
+
+
 @dataclass
 class RetrievedDocument:
     doc_id: str
@@ -191,7 +215,7 @@ class HybridRetriever:
         if filter_metadata:
             sparse_results = [
                 r for r in sparse_results
-                if all(r.metadata.get(key) == val for key, val in filter_metadata.items())
+                if _matches_filter(r.metadata, filter_metadata)
             ]
 
         return self._rrf_fusion(dense_results, sparse_results, k=k)
