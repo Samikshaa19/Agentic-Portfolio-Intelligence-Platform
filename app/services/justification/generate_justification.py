@@ -69,8 +69,25 @@ async def generate_justification(
     Returns:
         Fully populated ScoreJustification object
     """
+    if isinstance(rubric_keywords, str):
+        if rubric_keywords:
+            rubric_keywords = [kw.strip() for kw in rubric_keywords.split(",")]
+        else:
+            rubric_keywords = []
+    
+    # Ensure it's a list
+    if not isinstance(rubric_keywords, list):
+        rubric_keywords = []
+    
+    # Handle gaps if passed as string  
+    if gaps is not None and isinstance(gaps, str):
+        if gaps:
+            gaps = [gap.strip() for gap in gaps.split(",")]
+        else:
+            gaps = []
     if gaps is None:
         gaps = []
+    
 
     # Step 1 — Build search query from rubric keywords
     query = " ".join(rubric_keywords[:5]) if rubric_keywords else dimension.replace("_", " ")
