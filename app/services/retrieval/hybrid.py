@@ -5,6 +5,8 @@ from rank_bm25 import BM25Okapi
 from dataclasses import dataclass
 from typing import List, Dict, Any, Optional
 from collections import defaultdict
+import gc
+import time
 
 
 @dataclass
@@ -194,6 +196,14 @@ class HybridRetriever:
 
         return self._rrf_fusion(dense_results, sparse_results, k=k)
 
+    def close(self):
+        """Cleanup ChromaDB resources (important on Windows to release file locks)."""
+        if hasattr(self, '_collection'):
+            self._collection = None
+        if hasattr(self, '_chroma'):
+            self._chroma = None
+        gc.collect()  # Force garbage collection
+        time.sleep(0.1)  # Small delay for Windows to release file locks
 
 
     # ======================================================================

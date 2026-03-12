@@ -1,0 +1,4 @@
+# file: D:\Work\SEMESTER_3\BIG_DATA\Case Study\case study BD\Case Study 4\BigDataIA-Sat-Spring26-Team-2_CS4\app\services\llm\router.py
+# hypothesis_version: 6.151.6
+
+[0.002, 0.012, 0.015, 0.1, 0.2, 0.3, 0.7, 50.0, 1000, 2000, 4000, '0', '50.00', 'budget_reset', 'chat_response', 'dimension_scoring', 'evidence_extraction', 'gpt-3.5-turbo', 'gpt-4o-2024-08-06', 'llm_failed', 'llm_success']

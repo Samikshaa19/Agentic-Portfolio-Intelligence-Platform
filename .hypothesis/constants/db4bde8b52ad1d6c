@@ -1,0 +1,4 @@
+# file: D:\Work\SEMESTER_3\BIG_DATA\Case Study\case study BD\Case Study 4\BigDataIA-Sat-Spring26-Team-2_CS4\app\models\enums.py
+# hypothesis_version: 6.151.6
+
+[100, 'Adequate', 'Developing', 'Energy', 'Excellent', 'Financial', 'Good', 'Healthcare', 'Industrials', 'LinkedIn_Indeed', 'Manufacturing', 'Nascent', 'Retail', 'ScoreLevel', 'Services', 'Technology', 'ai_governance', 'approved', 'board_composition', 'chunked', 'company_website', 'culture', 'data_infrastructure', 'digital_presence', 'downloaded', 'draft', 'due_diligence', 'exit_prep', 'failed', 'glassdoor', 'glassdoor_reviews', 'google_patents', 'in_progress', 'indeed', 'indexed', 'innovation_activity', 'leadership', 'leadership_signals', 'linkedin', 'parsed', 'pending', 'quarterly', 'screening', 'sec_item_1_business', 'sec_item_7_mda', 'submitted', 'superseded', 'talent', 'tech_stack_scrape', 'technology_hiring', 'technology_stack', 'use_case_portfolio']
