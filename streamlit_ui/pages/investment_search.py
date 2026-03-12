@@ -30,12 +30,13 @@ st.set_page_config(
 api = APIClient()
 
 # ── Shared constants ──────────────────────────────────────────────────────────
-SAMPLE_QUESTIONS = [
-    "Why did TechCorp score 72 on Data Infrastructure?",
-    "What are the main AI governance risks for JPMorgan?",
-    "How strong is Walmart's ML talent pipeline?",
-    "Does NVDA have a formal AI ethics board?",
-    "What evidence supports Goldman's technology stack score?",
+# Question templates - {company} will be replaced with selected company name
+SAMPLE_QUESTION_TEMPLATES = [
+    "What are the main AI governance risks for {company}?",
+    "How strong is {company}'s ML talent pipeline?",
+    "Does {company} have a formal AI ethics board?",
+    "What evidence supports {company}'s technology stack score?",
+    "Show me {company}'s AI patent portfolio",
 ]
 
 DIM_LABELS_MAP = {d["key"]: d["label"] for d in DIMENSIONS}
@@ -53,48 +54,52 @@ DIM_ICONS = {
 # ── Shared result renderer ────────────────────────────────────────────────────
 def _render_result(r: dict, show_dimension: bool = True) -> None:
     import re
-    score    = r.get("score", 0)
-    conf_pct = round(score * 100)
-    border   = "#22c55e" if conf_pct >= 85 else "#eab308" if conf_pct >= 70 else "#ef4444"
-    dim_key  = r.get("dimension", "")
-    dim_lbl  = DIM_KEY_TO_LABEL.get(dim_key, dim_key)
-    source   = r.get("source_type", r.get("source", "—"))
-    content  = r.get("content", "")
+    score       = r.get("score", 0)
+    border      = "#22c55e" if score >= 0.0085 else "#eab308" if score >= 0.005 else "#ef4444"
+    score_color = "#22c55e" if score >= 0.0085 else "#eab308" if score >= 0.005 else "#ef4444"
+    dim_key     = r.get("dimension", "")
+    dim_lbl     = DIM_KEY_TO_LABEL.get(dim_key, dim_key)
+    source      = r.get("source_type", r.get("source", "—"))
+    content     = r.get("content", "")
 
     sentences = re.split(r'(?<=[.!?])\s+', content)
     preview   = " ".join(sentences[:2])
     extra     = " ".join(sentences[2:])
 
-    dim_tag = (
-        f'<span style="background:#6366f122;color:#a5b4fc;border:1px solid #6366f144;'
-        f'border-radius:4px;padding:2px 8px;font-size:11px;">'
-        f'{DIM_ICONS.get(dim_key,"📄")} {dim_lbl}</span>'
-        if show_dimension and dim_lbl else ""
-    )
+    # Header row using columns — avoids nested HTML rendering issues
+    col_src, col_dim, col_score = st.columns([2, 3, 1])
+    with col_src:
+        st.markdown(f"**{source}**")
+    with col_dim:
+        if show_dimension and dim_lbl:
+            st.markdown(
+                f'<span style="background:#6366f122;color:#a5b4fc;border:1px solid #6366f144;'
+                f'border-radius:4px;padding:2px 8px;font-size:12px;">'
+                f'{DIM_ICONS.get(dim_key,"📄")} {dim_lbl}</span>',
+                unsafe_allow_html=True,
+            )
+    with col_score:
+        st.markdown(
+            f'<span style="color:{score_color};font-weight:700;">{score:.4f}</span>',
+            unsafe_allow_html=True,
+        )
 
+    # Content card
     st.markdown(
-        f"""
-        <div style="border-left:3px solid {border};padding:10px 16px;
-                    margin-bottom:4px;background:#1e293b;border-radius:0 6px 6px 0;">
-          <div style="display:flex;justify-content:space-between;
-                      align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
-            <div style="display:flex;gap:8px;align-items:center;">
-              <span style="color:#94a3b8;font-size:12px;font-weight:600;">{source}</span>
-              {dim_tag}
-            </div>
-            <span style="font-size:12px;">{confidence_chip(score)} RRF score</span>
-          </div>
-          <div style="color:#cbd5e1;font-size:14px;line-height:1.6;">{preview}</div>
-        </div>
-        """,
+        f'<div style="border-left:3px solid {border};padding:10px 16px;'
+        f'margin-bottom:4px;background:#1e293b;border-radius:0 6px 6px 0;">'
+        f'<div style="color:#cbd5e1;font-size:14px;line-height:1.6;">{preview}</div>'
+        f'</div>',
         unsafe_allow_html=True,
     )
+
     if extra.strip():
         with st.expander("See more"):
             st.markdown(
                 f'<div style="color:#cbd5e1;font-size:14px;line-height:1.8;">{extra}</div>',
                 unsafe_allow_html=True,
             )
+    st.markdown("")
 
 # ── Header ────────────────────────────────────────────────────────────────────
 st.title("🔍 Investment Search")
@@ -146,21 +151,29 @@ with tab1:
     st.subheader("Investment Q&A")
     st.caption("Ask natural-language questions about company AI readiness scores.")
 
-    # Sample question chips
-    st.markdown("**Try a sample question:**")
-    sample_cols = st.columns(len(SAMPLE_QUESTIONS))
-    clicked_sample = None
-    for i, (col, q) in enumerate(zip(sample_cols, SAMPLE_QUESTIONS)):
-        with col:
-            if st.button(q, key=f"sample_{i}", use_container_width=True):
-                clicked_sample = q
+    # Sample question chips with dynamic company names
+    if selected_ticker and selected_ticker in companies:
+        company_name = companies[selected_ticker]["name"]
+        sample_questions = [q.format(company=company_name) for q in SAMPLE_QUESTION_TEMPLATES]
+
+        st.markdown("**Try a sample question:**")
+        sample_cols = st.columns(len(sample_questions))
+
+        for i, (col, q) in enumerate(zip(sample_cols, sample_questions)):
+            with col:
+                if st.button(q, key=f"sample_{i}", use_container_width=True):
+                    # Directly set the text_input's session state value
+                    st.session_state.tab1_query = q
+                    st.rerun()
+    else:
+        st.caption("Select a company to see sample questions")
 
     # Query input
     query = st.text_input(
         "Your question",
-        value=clicked_sample or "",
         placeholder="e.g. Why did TechCorp score 72 on Data Infrastructure?",
         label_visibility="collapsed",
+        key="tab1_query",
     )
 
     col_dim, col_topk, col_btn = st.columns([3, 1, 1])
@@ -185,7 +198,7 @@ with tab1:
                 query=query,
                 company_id=selected_company_id,
                 dimension=dimension_param,
-                min_confidence=0.0,
+                top_k=top_k,
             )
         results = data.get("results", data) if isinstance(data, dict) else data or []
         st.session_state[cache_key] = results
@@ -318,7 +331,7 @@ with tab3:
                 query=deep_query,
                 company_id=selected_company_id,
                 dimension=deep_dim,
-                min_confidence=0.0,
+                top_k=deep_k,
             )
         results = data.get("results", data) if isinstance(data, dict) else data or []
         st.session_state[deep_cache] = results

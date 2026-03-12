@@ -454,15 +454,10 @@ class APIClient:
     #         timeout=30,
     #     )
     #     return self._handle_response(response)
-    def search_evidence(self, query, company_id="", dimension="", min_confidence=0.0):
-        params = {"query": query}
-        if company_id: params["company_id"] = company_id
-        if dimension:  params["dimension"]  = dimension
-        response = requests.get(f"{self.base_url}/search", params=params, timeout=30)
-        if response.status_code == 400:
-            return {"_error": response.json().get("detail", "Invalid input detected")}
-        return self._handle_response(response)
-    
+
+    # OLD duplicate search_evidence method removed - see line 499 for current version
+
+
     # ── RAG / CS4 endpoints ────────────────────────────────────────────────────
     # Add these 3 methods at the bottom of the APIClient class.
 
@@ -501,13 +496,13 @@ class APIClient:
         query: str,
         company_id: str = "",
         dimension: str = "",
-        min_confidence: float = 0.0,
+        top_k: int = 10,
     ) -> Dict[str, Any]:
         """GET /api/v1/search — real endpoint, live now."""
         params: Dict[str, Any] = {"query": query}
         if company_id:     params["company_id"]     = company_id
         if dimension:      params["dimension"]       = dimension
-        if min_confidence: params["min_confidence"]  = min_confidence
+        if top_k:          params["top_k"]           = top_k
         response = requests.get(
             f"{self.base_url}/search",   # ← correct path, no /rag/ prefix
             params=params,
