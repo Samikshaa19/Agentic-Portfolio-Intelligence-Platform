@@ -92,31 +92,20 @@ async def generate_justification(
     # Step 1 — Build search query from rubric keywords
     query = " ".join(rubric_keywords[:5]) if rubric_keywords else dimension.replace("_", " ")
 
-    # Step 2 — Retrieve relevant evidence
-    # If retriever is HyDERetriever:
-    #   → generates a hypothetical document via LLM using score/level/keywords
-    #   → blends hypothesis with original query
-    #   → then runs the same HybridRetriever (dense + BM25 + RRF) underneath
-    # If retriever is HybridRetriever:
-    #   → runs dense + BM25 + RRF directly (no hypothesis step)
-    # HyDERetriever.retrieve() is async; HybridRetriever.retrieve() is sync
-    # Use inspect to handle both without changing either class
-    import inspect
-    _call = retriever.retrieve(
-        query           = query,
-        dimension       = dimension,
-        score           = score,
-        level_name      = level_name,
-        keywords        = rubric_keywords,
-        k               = top_k,
-        filter_metadata = {
-            "$and": [
-                {"company_id": {"$eq": company_id}},
-                {"dimension":  {"$eq": dimension}},
-            ]
-        },
+    # Step 2 — Retrieve relevant evidence using hybrid search
+    # Uses both dense (ChromaDB) + sparse (BM25) + RRF fusion
+    filter_metadata = {
+        "$and": [
+            {"company_id": {"$eq": company_id}},
+            {"dimension":  {"$eq": dimension}},
+        ]
+    }
+
+    retrieved_docs = retriever.retrieve(
+        query=query,
+        k=top_k,
+        filter_metadata=filter_metadata,
     )
-    retrieved_docs = await _call if inspect.isawaitable(_call) else _call
 
     logger.info(
         "justification_evidence_retrieved",
