@@ -39,9 +39,20 @@ async def stream_justification_generation(payload: JustifyRequest) -> AsyncGener
     4. Send complete event
     """
     try:
+        # Convert rubric_keywords to list if needed
+        rubric_keywords = payload.rubric_keywords
+        if isinstance(rubric_keywords, str):
+            rubric_keywords = [kw.strip() for kw in rubric_keywords.split(",")]
+        if not isinstance(rubric_keywords, list):
+            rubric_keywords = []
+
         # Step 1: Evidence retrieval
         yield {
             "event": "progress",
+
+
+
+            
             "data": json.dumps({
                 "step": "retrieving_evidence",
                 "message": "Searching for supporting evidence...",
@@ -49,7 +60,7 @@ async def stream_justification_generation(payload: JustifyRequest) -> AsyncGener
             })
         }
 
-        query = " ".join(payload.rubric_keywords[:5]) if payload.rubric_keywords else payload.dimension.replace("_", " ")
+        query = " ".join(rubric_keywords[:5]) if rubric_keywords else payload.dimension.replace("_", " ")
 
         import inspect
         _call = _retriever.retrieve(
@@ -57,7 +68,7 @@ async def stream_justification_generation(payload: JustifyRequest) -> AsyncGener
             dimension=payload.dimension,
             score=payload.score,
             level_name=payload.level_name,
-            keywords=payload.rubric_keywords,
+            keywords=rubric_keywords,
             k=payload.top_k,
             filter_metadata={"company_id": payload.company_id},
         )
@@ -85,7 +96,7 @@ async def stream_justification_generation(payload: JustifyRequest) -> AsyncGener
 
         cited_evidence = _match_to_rubric(
             retrieved_docs=retrieved_docs,
-            rubric_keywords=payload.rubric_keywords,
+            rubric_keywords=rubric_keywords,
         )
 
         # Step 3: Gap analysis

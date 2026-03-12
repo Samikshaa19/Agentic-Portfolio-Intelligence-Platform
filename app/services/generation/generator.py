@@ -102,6 +102,12 @@ def _match_to_rubric(
             relevance_score=0.91,
           )
     """
+    # Convert to list if string
+    if isinstance(rubric_keywords, str):
+        rubric_keywords = [kw.strip() for kw in rubric_keywords.split(",")] if rubric_keywords else []
+    elif not isinstance(rubric_keywords, list):
+        rubric_keywords = []
+
     # Lowercase keywords once — avoids repeated .lower() calls in the inner loop
     lower_keywords = [kw.lower() for kw in rubric_keywords]
 
