@@ -65,7 +65,7 @@ MODEL_ROUTING: Dict[TaskType, ModelConfig] = {
 
     TaskType.EVIDENCE_EXTRACTION: ModelConfig(
         primary=GPT_FALLBACK,
-        fallbacks=CLAUDE_MODEL,
+        fallbacks=[CLAUDE_MODEL],
         temperature=0.3,
         max_tokens=4000,
         cost_per_1k_tokens=0.015,
@@ -73,7 +73,7 @@ MODEL_ROUTING: Dict[TaskType, ModelConfig] = {
 
     TaskType.DIMENSION_SCORING: ModelConfig(
         primary=CLAUDE_MODEL,
-        fallbacks=GPT_FALLBACK,
+        fallbacks=[GPT_FALLBACK],
         temperature=0.3,
         max_tokens=2000,
         cost_per_1k_tokens=0.012,
@@ -81,7 +81,7 @@ MODEL_ROUTING: Dict[TaskType, ModelConfig] = {
 
     TaskType.JUSTIFICATION_GENERATION: ModelConfig(
         primary=GPT_FALLBACK,
-        fallbacks= CLAUDE_MODEL,
+        fallbacks=[CLAUDE_MODEL],
         temperature=0.3,
         max_tokens=2000,
         cost_per_1k_tokens=0.012,
