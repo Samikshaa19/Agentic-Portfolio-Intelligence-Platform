@@ -127,7 +127,7 @@ def _match_to_rubric(
         if not matched_kws:
             continue
 
-        source = doc.metadata.get("source", doc.metadata.get("signal_type", "unknown"))
+        source = doc.metadata.get("source_type", doc.metadata.get("source", doc.metadata.get("signal_type", "unknown")))
 
         matched.append(CitedEvidence(
             doc_id=doc.doc_id,

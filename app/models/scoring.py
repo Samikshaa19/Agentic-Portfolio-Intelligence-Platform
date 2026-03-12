@@ -13,8 +13,6 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Dict, List, Optional, Tuple
 from app.models.enums import Dimension, SignalCategory, ScoreLevel
-from enum import Enum
-from dataclasses import dataclass
 
 
 @dataclass
@@ -80,25 +78,6 @@ class DimensionScore:
             )
         parts.append(f"→ TOTAL: {self.score:.1f}/100")
         return " + ".join(parts)
-
-class ScoreLevel(Enum):
-    LEVEL_5 = (80, 100, "Excellent")
-    LEVEL_4 = (60, 79,  "Good")
-    LEVEL_3 = (40, 59,  "Adequate")
-    LEVEL_2 = (20, 39,  "Developing")
-    LEVEL_1 = (0,  19,  "Nascent")
-
-    @property
-    def min_score(self) -> int:
-        return self.value[0]
-
-    @property
-    def max_score(self) -> int:
-        return self.value[1]
-
-    @property
-    def label(self) -> str:
-        return self.value[2]
 
 
 @dataclass

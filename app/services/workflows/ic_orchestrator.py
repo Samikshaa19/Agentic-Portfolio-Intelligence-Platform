@@ -127,7 +127,7 @@ class ICOrchestrator:
                     dimension=        dim_name,
                     score=            float(dim_score.score),
                     level=            dim_score.level,
-                    level_name=       dim_score.level.name,
+                    level_name=       dim_score.level.name_label,
                     rubric_criteria=  rubric_criteria,
                     rubric_keywords=  rubric_keywords,
                     retriever=        self.retriever,
