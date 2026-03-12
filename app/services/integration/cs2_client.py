@@ -71,6 +71,7 @@ _SIGNAL_SOURCE_TO_SOURCE_TYPE: Dict[SignalSource, SourceType] = {
     SignalSource.INDEED: SourceType.JOB_POSTING,
     SignalSource.MULTIPLE: SourceType.JOB_POSTING,
     SignalSource.GLASSDOOR: SourceType.GLASSDOOR_REVIEW,
+    SignalSource.GLASSDOOR_REVIEWS: SourceType.GLASSDOOR_REVIEW,
     SignalSource.COMPANY_WEBSITE: SourceType.LEADERSHIP,
     SignalSource.TECH_STACK_SCRAPE: SourceType.DIGITAL_PRESENCE,
     SignalSource.GOOGLE_PATENTS: SourceType.PATENT_USPTO,
