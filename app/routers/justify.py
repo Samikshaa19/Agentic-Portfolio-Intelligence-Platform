@@ -9,9 +9,9 @@ POST /api/v1/justify
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import List, Optional, Union
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 import structlog
 
 from app.services.justification.generate_justification import generate_justification
@@ -37,8 +37,15 @@ class JustifyRequest(BaseModel):
     level: int                # score level 1-5
     level_name: str           # e.g. "Good"
     rubric_criteria: str      # rubric text for this level from CS3
-    rubric_keywords: List[str] # keywords from CS3 rubric
+    rubric_keywords: Union[List[str], str] # keywords from CS3 rubric
     top_k: int = 15           # how many evidence docs to retrieve
+
+    @field_validator('rubric_keywords', mode='before')
+    @classmethod
+    def convert_keywords_to_list(cls, v):
+        if isinstance(v, str):
+            return [kw.strip() for kw in v.split(",")] if v else []
+        return v if isinstance(v, list) else []
 
 
 class CitedEvidenceResponse(BaseModel):
