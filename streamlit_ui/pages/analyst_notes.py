@@ -4,9 +4,14 @@ streamlit_ui/pages/analyst_notes.py
 UI for analysts to submit DD notes, interviews, and findings.
 """
 
+import os
+from dotenv import load_dotenv
 import streamlit as st
 import sys
 from pathlib import Path
+
+# Load environment variables
+load_dotenv()
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
@@ -18,6 +23,55 @@ api = APIClient()
 
 st.title("Analyst Notes Submission")
 st.caption("Submit due diligence findings, interview transcripts, and data room summaries")
+
+# ── Evidence Indexing Pipeline ────────────────────────────────────────────────
+st.divider()
+st.subheader("Evidence Indexing Pipeline")
+st.caption("Fetch latest CS2 signals and index into ChromaDB for RAG search.")
+
+DAG_ID = "evidence_indexing_nightly"
+
+# Status colours
+STATUS_ICON = {
+    "success":  "✅", "running": "🔄", "queued": "⏳",
+    "failed":   "❌", "skipped": "⏭",
+}
+STATUS_FN = {
+    "success": "success", "running": "info", "queued": "warning",
+    "failed":  "error",
+}
+
+col_btn, col_status = st.columns([1, 3])
+
+with col_btn:
+    if st.button("▶ Run Now", type="primary", use_container_width=True):
+        result = api.trigger_dag(DAG_ID)
+        if "error" in result:
+            st.error(f"Failed to trigger DAG: {result['error']}", icon="❌")
+        elif result.get("dag_run_id"):
+            st.success("DAG triggered successfully!", icon="✅")
+            st.session_state["dag_triggered"] = True
+        else:
+            st.warning("Unexpected response from Airflow.", icon="⚠")
+
+with col_status:
+    run = api.get_dag_status(DAG_ID)
+    if run and "error" not in run:
+        state     = run.get("state", "unknown")
+        icon      = STATUS_ICON.get(state, "❓")
+        fn        = STATUS_FN.get(state, "info")
+        start     = run.get("start_date", "—")[:19].replace("T", " ") if run.get("start_date") else "—"
+        end       = run.get("end_date",   "—")[:19].replace("T", " ") if run.get("end_date")   else "—"
+        run_id    = run.get("dag_run_id", "—")
+        getattr(st, fn)(
+            f"{icon} **{state.upper()}** · Started: `{start}` · Ended: `{end}`",
+            icon=None,
+        )
+        st.caption(f"Run ID: `{run_id}` · [View in Airflow](http://localhost:8080/dags/{DAG_ID}/grid)")
+    elif run.get("error"):
+        st.warning("Airflow not reachable — start it to enable pipeline triggers.", icon="⚠")
+    else:
+        st.caption("No previous runs found.")
 
 # ── Company Selection ──────────────────────────────────────────────────────
 st.subheader("Select Company")

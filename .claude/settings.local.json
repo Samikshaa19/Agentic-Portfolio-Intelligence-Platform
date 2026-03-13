@@ -8,7 +8,15 @@
       "WebFetch(domain:corporate.walmart.com)",
       "Bash(curl:*)",
       "Bash(sqlite3:*)",
-      "Bash(poetry run python:*)"
+      "Bash(poetry run python:*)",
+      "Bash(docker-compose:*)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(powershell.exe -Command \"Stop-Process -Id 15508,29040,31788 -Force; Write-Output ''FastAPI and Streamlit stopped''\")",
+      "Bash(docker exec:*)",
+      "Bash(powershell.exe -Command \"Remove-Item -Path ''C:\\\\Users\\\\samik\\\\Desktop\\\\NEU\\\\SEM 3\\\\Big Data\\\\Case_Study\\\\Case_Study_4\\\\BigDataIA-Sat-Spring26-Team-2_CS4\\\\chroma_data\\\\chroma.sqlite3'' -Force; Write-Host ''File deleted''\")",
+      "Bash(powershell.exe -Command \"Remove-Item -Path ''C:\\\\Users\\\\samik\\\\Desktop\\\\NEU\\\\SEM 3\\\\Big Data\\\\Case_Study\\\\Case_Study_4\\\\BigDataIA-Sat-Spring26-Team-2_CS4\\\\chroma_data'' -Recurse -Force; New-Item -Path ''C:\\\\Users\\\\samik\\\\Desktop\\\\NEU\\\\SEM 3\\\\Big Data\\\\Case_Study\\\\Case_Study_4\\\\BigDataIA-Sat-Spring26-Team-2_CS4\\\\chroma_data'' -ItemType Directory; Write-Host ''Directory recreated''\")",
+      "Bash(docker ps:*)"
     ]
   }
 }
