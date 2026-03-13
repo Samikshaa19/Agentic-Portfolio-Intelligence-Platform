@@ -1,7 +1,7 @@
 """
 tests/cs4/test_dimension_mapper.py
 
-Tests for Member A's contribution to Task 8.0a:
+Tests for contribution to Task 8.0a:
   - SIGNAL_TO_DIMENSION_WEIGHTS dict
   - get_dimension_weights()
   - get_primary_dimension()

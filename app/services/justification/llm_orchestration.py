@@ -2,9 +2,9 @@
  LLM Orchestration 
 
 
-Member B fills: cited_evidence  (generator.py _match_to_rubric)
-Member A fills: gaps, evidence_strength (gap_analysis.py — not yet written)
-Member C fills: summary, score, level, level_name  ← this file
+ cited_evidence  (generator.py _match_to_rubric)
+ gaps, evidence_strength (gap_analysis.py — not yet written)
+ summary, score, level, level_name  ← this file
 """
 
 from __future__ import annotations
@@ -58,8 +58,7 @@ async def orchestrate_justification(
     rubric_criteria: str,
 ) -> ScoreJustification:
     """
-    Call the LLM to generate the written summary and fill Member C's
-    fields on the ScoreJustification object.
+    Call the LLM to generate the written summary and fill 
 
     Expects justification to already have:
         cited_evidence    — (_match_to_rubric)
@@ -80,7 +79,7 @@ async def orchestrate_justification(
         rubric_criteria: Text description of what this level means
 
     Returns:
-        Same ScoreJustification with Member C fields populated.
+        Same ScoreJustification with fields populated.
     """
      # Sanitize before building prompt
     safe_company_id     = sanitize_input(justification.company_id)

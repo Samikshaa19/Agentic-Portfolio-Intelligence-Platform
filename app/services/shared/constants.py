@@ -184,7 +184,55 @@ SIGNAL_MAPPINGS: Dict[SignalCategory, DimensionMapping] = {
             Dimension.DATA_INFRASTRUCTURE: Decimal("0.10"),
         },
         reliability=Decimal("0.85"),
-    )
+    ),
+
+    # CS4 - Added missing category mappings
+    SignalCategory.TECHNOLOGY_HIRING: DimensionMapping(
+        source=SignalCategory.TECHNOLOGY_HIRING,
+        primary_dimension=Dimension.TALENT,
+        primary_weight=Decimal("0.80"),
+        secondary_mappings={
+            Dimension.CULTURE: Decimal("0.20"),
+        },
+        reliability=Decimal("0.85"),
+    ),
+    SignalCategory.INNOVATION_ACTIVITY: DimensionMapping(
+        source=SignalCategory.INNOVATION_ACTIVITY,
+        primary_dimension=Dimension.USE_CASE_PORTFOLIO,
+        primary_weight=Decimal("0.50"),
+        secondary_mappings={
+            Dimension.TECHNOLOGY_STACK: Decimal("0.30"),
+            Dimension.DATA_INFRASTRUCTURE: Decimal("0.20"),
+        },
+        reliability=Decimal("0.85"),
+    ),
+    SignalCategory.LEADERSHIP_SIGNALS: DimensionMapping(
+        source=SignalCategory.LEADERSHIP_SIGNALS,
+        primary_dimension=Dimension.LEADERSHIP,
+        primary_weight=Decimal("0.90"),
+        secondary_mappings={
+            Dimension.CULTURE: Decimal("0.10"),
+        },
+        reliability=Decimal("0.90"),
+    ),
+    SignalCategory.CULTURE: DimensionMapping(
+        source=SignalCategory.CULTURE,
+        primary_dimension=Dimension.CULTURE,
+        primary_weight=Decimal("0.90"),
+        secondary_mappings={
+            Dimension.TALENT: Decimal("0.10"),
+        },
+        reliability=Decimal("0.85"),
+    ),
+    SignalCategory.DIGITAL_PRESENCE: DimensionMapping(
+        source=SignalCategory.DIGITAL_PRESENCE,
+        primary_dimension=Dimension.TECHNOLOGY_STACK,
+        primary_weight=Decimal("0.60"),
+        secondary_mappings={
+            Dimension.USE_CASE_PORTFOLIO: Decimal("0.40"),
+        },
+        reliability=Decimal("0.80"),
+    ),
 }
 
 # Source string → SignalSource enum — used by CS4 when parsing CS2 evidence metadata

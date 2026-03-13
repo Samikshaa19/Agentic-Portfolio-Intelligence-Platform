@@ -178,7 +178,7 @@ class HybridRetriever:
         ]
 
     # ------------------------------------------------------------------
-    # Hybrid retrieve — main public method (Member B) ← NEW
+    # Hybrid retrieve — main public method 
     # ------------------------------------------------------------------
 
     def retrieve(
@@ -226,7 +226,7 @@ class HybridRetriever:
 
 
     # ======================================================================
-# HyDE — Hypothetical Document Embeddings  (Member B) ← NEW
+# HyDE — Hypothetical Document Embeddings  
 # ======================================================================
 
 HYDE_PROMPT_TEMPLATE = """You are an expert PE analyst. Write a short hypothetical evidence

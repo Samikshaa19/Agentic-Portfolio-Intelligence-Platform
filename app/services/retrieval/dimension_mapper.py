@@ -3,11 +3,11 @@ app/services/retrieval/dimension_mapper.py
 ==========================================
 Task 8.0a: Evidence-to-Dimension Mapper [INTEGRATION]
 
-Member C (Source mapping) — already written:
+(Source mapping) — already written:
     SOURCE_TO_CATEGORY: SourceType → SignalCategory
     get_category_for_source()
 
-Member A (Weights dict) — added here:
+(Weights dict) — added here:
     SIGNAL_TO_DIMENSION_WEIGHTS: SignalCategory → {Dimension: float}
     get_dimension_weights()
     get_primary_dimension()
@@ -30,7 +30,7 @@ from app.services.shared.constants import SIGNAL_MAPPINGS, SECTOR_WEIGHTS
 
 
 # ===========================================================================
-# MEMBER C — Source mapping (SourceType → SignalCategory)
+# Source mapping (SourceType → SignalCategory)
 # ===========================================================================
 
 SOURCE_TO_CATEGORY: Dict[SourceType, SignalCategory] = {

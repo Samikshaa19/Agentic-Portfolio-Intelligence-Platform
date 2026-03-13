@@ -20,6 +20,7 @@ from app.scoring.evidence_mapper import (
     Dimension,
     DimensionScore,
 )
+from app.models.enums import SignalCategory
 from app.scoring.rubric_scorer import RubricScorer
 from app.scoring.evidence_helpers import get_dimension_evidence
 from app.services.snowflake import get_connection
@@ -392,8 +393,8 @@ class ScoringService:
             
             cur.execute(query, (str(company_id),))
             rows = cur.fetchall()
-            
-            logger.debug(
+
+            logger.info(
                 "signals_fetched_from_snowflake",
                 company_id=str(company_id),
                 row_count=len(rows)
@@ -410,9 +411,9 @@ class ScoringService:
                 if category in evidence_by_category:
                     continue
                 
-                # Try to convert category to SignalSource enum
+                # Try to convert category to SignalCategory enum
                 try:
-                    signal_source = SignalSource(category)
+                    signal_category = SignalCategory(category)
                 except ValueError:
                     # Category not in enum - skip it
                     skipped_categories.append(category)
@@ -428,9 +429,9 @@ class ScoringService:
                 raw_value = row[3] if row[3] else ""
                 metadata = row[4] if row[4] else {}
                 
-                # Now safe - signal_source is validated
+                # Now safe - signal_category is validated
                 evidence_by_category[category] = EvidenceScore(
-                    source=signal_source,
+                    source=signal_category,
                     score=Decimal(str(score)),
                     confidence=Decimal(str(confidence)),
                     raw_value=raw_value,
@@ -444,7 +445,7 @@ class ScoringService:
                     skipped=skipped_categories,
                     reason="not_in_cs2_signal_enum"
                 )
-            
+
             return list(evidence_by_category.values())
             
         finally:
