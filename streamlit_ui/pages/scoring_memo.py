@@ -8,8 +8,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from streamlit_ui.utils.api_client import APIClient
+from streamlit_ui.utils.theme import apply_page_theme, page_header
 
-st.set_page_config(page_title="Scoring & Memo", page_icon="📈", layout="wide")
+st.set_page_config(page_title="Scoring & Memo", layout="wide")
+
+apply_page_theme()
 
 api = APIClient()
 
@@ -25,10 +28,8 @@ DIMENSION_LABELS = {
 }
 
 
-st.title("AI Readiness Scoring & Investment Recommendation memo")
-st.caption("Show the final scores for a company along with a generated PE-style investment memo")
+page_header("AI Readiness Scoring & Investment Recommendation", "Show the final scores for a company along with a generated PE-style investment memo")
 
-st.divider()
 
 # ── Company selection ──
 col_select, col_btn = st.columns([3, 1])

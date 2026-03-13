@@ -5,39 +5,41 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from streamlit_ui.utils.api_client import APIClient
+from streamlit_ui.utils.theme import apply_page_theme, page_header
 
-st.set_page_config(page_title="Data Management", page_icon="🗄️", layout="wide")
+st.set_page_config(page_title="Data Management", layout="wide")
+
+apply_page_theme()
 
 api = APIClient()
 
 # ── Sidebar ──────────────────────────────────────────────────────────────────
 
 with st.sidebar:
-    st.header("🗄️ Data Management")
+    st.header("Data Management")
     st.caption("Manage portfolio companies and industry reference data.")
-    st.divider()
+    
     try:
         health = api.health_check()
         status = health.get("status", "offline")
         if status in ("healthy", "degraded"):
-            st.success("✅ API Connected")
+            st.success("API Connected")
         else:
-            st.error("❌ API Offline")
+            st.error("API Offline")
     except Exception:
-        st.error("❌ API Offline")
+        st.error("API Offline")
     st.divider()
-    if st.button("🔄 Refresh Data", use_container_width=True):
+    if st.button("Refresh Data", use_container_width=True):
         st.rerun()
 
 # ── Page title ────────────────────────────────────────────────────────────────
 
-st.title("🗄️ Data Management")
-st.caption("Create, view, edit and delete companies and industries in the Snowflake database.")
+page_header("Data Management", "Create, view, edit and delete companies and industries in the Snowflake database.")
 st.divider()
 
 # ── Tabs ──────────────────────────────────────────────────────────────────────
 
-tab_co, tab_ind = st.tabs(["🏢 Companies", "🏭 Industries"])
+tab_co, tab_ind = st.tabs(["Companies", "Industries"])
 
 # =============================================================================
 # COMPANIES TAB
