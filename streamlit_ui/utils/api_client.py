@@ -462,3 +462,127 @@ class APIClient:
         if response.status_code == 400:
             return {"_error": response.json().get("detail", "Invalid input detected")}
         return self._handle_response(response)
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # ANALYST NOTES METHODS
+    # ══════════════════════════════════════════════════════════════════════════
+
+    def submit_interview_note(
+        self,
+        company_id: str,
+        ticker: str,
+        interviewee: str,
+        interviewee_title: str,
+        transcript: str,
+        dimensions_discussed: list,
+        assessor: str
+    ):
+        """Submit interview transcript."""
+        response = requests.post(
+            f"{self.base_url}/analyst-notes/interview",
+            json={
+                "company_id": company_id,
+                "ticker": ticker,
+                "interviewee": interviewee,
+                "interviewee_title": interviewee_title,
+                "transcript": transcript,
+                "dimensions_discussed": dimensions_discussed,
+                "assessor": assessor
+            },
+            timeout=30
+        )
+        return self._handle_response(response)
+
+    def submit_dd_finding(
+        self,
+        company_id: str,
+        ticker: str,
+        title: str,
+        finding: str,
+        dimension: str,
+        severity: str,
+        assessor: str
+    ):
+        """Submit DD finding."""
+        response = requests.post(
+            f"{self.base_url}/analyst-notes/dd-finding",
+            json={
+                "company_id": company_id,
+                "ticker": ticker,
+                "title": title,
+                "finding": finding,
+                "dimension": dimension,
+                "severity": severity,
+                "assessor": assessor
+            },
+            timeout=30
+        )
+        return self._handle_response(response)
+
+    def submit_data_room_summary(
+        self,
+        company_id: str,
+        ticker: str,
+        document_name: str,
+        summary: str,
+        dimension: str,
+        assessor: str
+    ):
+        """Submit data room document summary."""
+        response = requests.post(
+            f"{self.base_url}/analyst-notes/data-room",
+            json={
+                "company_id": company_id,
+                "ticker": ticker,
+                "document_name": document_name,
+                "summary": summary,
+                "dimension": dimension,
+                "assessor": assessor
+            },
+            timeout=30
+        )
+        return self._handle_response(response)
+
+    def submit_meeting_notes(
+        self,
+        company_id: str,
+        ticker: str,
+        title: str,
+        notes: str,
+        dimensions_discussed: list,
+        assessor: str
+    ):
+        """Submit management meeting notes."""
+        response = requests.post(
+            f"{self.base_url}/analyst-notes/meeting",
+            json={
+                "company_id": company_id,
+                "ticker": ticker,
+                "title": title,
+                "notes": notes,
+                "dimensions_discussed": dimensions_discussed,
+                "assessor": assessor
+            },
+            timeout=30
+        )
+        return self._handle_response(response)
+
+    def get_analyst_notes(
+        self,
+        company_id: str,
+        note_type: str = None,
+        dimension: str = None
+    ):
+        """Get all analyst notes for a company."""
+        params = {}
+        if note_type:
+            params["note_type"] = note_type
+        if dimension:
+            params["dimension"] = dimension
+
+        response = requests.get(
+            f"{self.base_url}/analyst-notes/company/{company_id}",
+            params=params,
+            timeout=30
+        )
+        return self._handle_response(response)

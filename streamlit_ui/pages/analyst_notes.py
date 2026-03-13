@@ -16,7 +16,7 @@ st.set_page_config(page_title="Analyst Notes | Org-AI-R", page_icon="📝", layo
 
 api = APIClient()
 
-st.title("📝 Analyst Notes Submission")
+st.title("Analyst Notes Submission")
 st.caption("Submit due diligence findings, interview transcripts, and data room summaries")
 
 # ── Company Selection ──────────────────────────────────────────────────────
@@ -27,26 +27,26 @@ with col1:
     ticker = st.text_input("Ticker", placeholder="JPM", key="ticker").upper()
 
 if not ticker:
-    st.info("👆 Enter a company ticker to begin")
+    st.info("Enter a company ticker to begin")
     st.stop()
 
 # Fetch company
 company = api.get_company_by_ticker(ticker)
 if not company:
-    st.error(f"❌ Company {ticker} not found")
+    st.error(f"Company {ticker} not found")
     st.stop()
 
 with col2:
-    st.success(f"✅ {company['name']} ({ticker})")
+    st.success(f"{company['name']} ({ticker})")
 
 st.divider()
 
 # ── Note Type Tabs ─────────────────────────────────────────────────────────
 tab1, tab2, tab3, tab4 = st.tabs([
-    "🎤 Interview", 
-    "🚩 DD Finding", 
-    "📁 Data Room", 
-    "👔 Meeting Notes"
+    "Interview", 
+    "DD Finding", 
+    "Data Room", 
+    "Meeting Notes"
 ])
 
 # Get current user
@@ -62,12 +62,12 @@ with tab1:
     with st.form("interview_form"):
         interviewee = st.text_input(
             "Interviewee Name *",
-            placeholder="Jane Smith"
+            placeholder=""
         )
         
         interviewee_title = st.text_input(
             "Interviewee Title *",
-            placeholder="Chief Data Officer"
+            placeholder=""
         )
         
         dimensions = st.multiselect(
@@ -86,16 +86,16 @@ with tab1:
         
         transcript = st.text_area(
             "Interview Transcript *",
-            placeholder="Enter the interview transcript here...",
+            placeholder="",
             height=300,
             help="Paste or type the full interview transcript"
         )
         
-        submitted = st.form_submit_button("📝 Submit Interview", type="primary")
+        submitted = st.form_submit_button("Submit Interview", type="primary")
         
         if submitted:
             if not all([interviewee, interviewee_title, dimensions, transcript]):
-                st.error("❌ Please fill all required fields")
+                st.error("Please fill all required fields")
             else:
                 with st.spinner("Indexing interview..."):
                     try:
@@ -108,13 +108,16 @@ with tab1:
                             dimensions_discussed=dimensions,
                             assessor=assessor
                         )
-                        
-                        st.success(f"✅ Interview indexed successfully!")
-                        st.info(f"Note ID: {result['note_id']}")
-                        st.balloons()
-                        
+
+                        if result and "note_id" in result:
+                            st.success(f"Interview indexed successfully!")
+                            st.info(f"Note ID: {result['note_id']}")
+                            
+                        else:
+                            st.error("Failed to index interview: No response from API")
+
                     except Exception as e:
-                        st.error(f"❌ Failed to index interview: {str(e)}")
+                        st.error(f"Failed to index interview: {str(e)}")
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -127,7 +130,7 @@ with tab2:
     with st.form("dd_finding_form"):
         finding_title = st.text_input(
             "Finding Title *",
-            placeholder="Data Quality Gap Identified"
+            placeholder=""
         )
         
         dimension = st.selectbox(
@@ -152,16 +155,16 @@ with tab2:
         
         finding_text = st.text_area(
             "Finding Details *",
-            placeholder="Describe the finding, gap, or risk...",
+            placeholder="",
             height=250,
-            help="Be specific about what was observed and why it matters"
+            help=""
         )
         
-        submitted = st.form_submit_button("🚩 Submit Finding", type="primary")
+        submitted = st.form_submit_button("Submit Finding", type="primary")
         
         if submitted:
             if not all([finding_title, finding_text]):
-                st.error("❌ Please fill all required fields")
+                st.error("Please fill all required fields")
             else:
                 with st.spinner("Indexing finding..."):
                     try:
@@ -181,11 +184,14 @@ with tab2:
                             "low": "🟢"
                         }
                         
-                        st.success(f"✅ Finding indexed successfully! {severity_color[severity]} {severity.upper()}")
-                        st.info(f"Note ID: {result['note_id']}")
-                        
+                        if result and "note_id" in result:
+                            st.success(f"Finding indexed successfully! {severity_color[severity]} {severity.upper()}")
+                            st.info(f"Note ID: {result['note_id']}")
+                        else:
+                            st.error("Failed to index finding: No response from API")
+
                     except Exception as e:
-                        st.error(f"❌ Failed to index finding: {str(e)}")
+                        st.error(f"Failed to index finding: {str(e)}")
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -198,7 +204,7 @@ with tab3:
     with st.form("data_room_form"):
         doc_name = st.text_input(
             "Document Name *",
-            placeholder="ML_Platform_Architecture_2024.pdf"
+            placeholder=""
         )
         
         dimension = st.selectbox(
@@ -218,16 +224,16 @@ with tab3:
         
         summary = st.text_area(
             "Document Summary *",
-            placeholder="Summarize the key findings from this data room document...",
+            placeholder=".",
             height=250,
-            help="Focus on evidence relevant to AI readiness"
+            help=""
         )
         
-        submitted = st.form_submit_button("📁 Submit Summary", type="primary")
+        submitted = st.form_submit_button("Submit Summary", type="primary")
         
         if submitted:
             if not all([doc_name, summary]):
-                st.error("❌ Please fill all required fields")
+                st.error("Please fill all required fields")
             else:
                 with st.spinner("Indexing data room summary..."):
                     try:
@@ -240,11 +246,14 @@ with tab3:
                             assessor=assessor
                         )
                         
-                        st.success(f"✅ Data room summary indexed successfully!")
-                        st.info(f"Note ID: {result['note_id']}")
-                        
+                        if result and "note_id" in result:
+                            st.success(f"Data room summary indexed successfully!")
+                            st.info(f"Note ID: {result['note_id']}")
+                        else:
+                            st.error("Failed to index summary: No response from API")
+
                     except Exception as e:
-                        st.error(f"❌ Failed to index summary: {str(e)}")
+                        st.error(f"Failed to index summary: {str(e)}")
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -257,7 +266,7 @@ with tab4:
     with st.form("meeting_form"):
         meeting_title = st.text_input(
             "Meeting Title *",
-            placeholder="Q4 2024 Management Presentation"
+            placeholder=""
         )
         
         dimensions = st.multiselect(
@@ -277,16 +286,16 @@ with tab4:
         
         notes = st.text_area(
             "Meeting Notes *",
-            placeholder="Key points from the management meeting...",
+            placeholder="",
             height=300,
-            help="Document key takeaways, commitments, and observations"
+            help=""
         )
         
         submitted = st.form_submit_button("👔 Submit Notes", type="primary")
         
         if submitted:
             if not all([meeting_title, dimensions, notes]):
-                st.error("❌ Please fill all required fields")
+                st.error("Please fill all required fields")
             else:
                 with st.spinner("Indexing meeting notes..."):
                     try:
@@ -299,11 +308,14 @@ with tab4:
                             assessor=assessor
                         )
                         
-                        st.success(f"✅ Meeting notes indexed successfully!")
-                        st.info(f"Note ID: {result['note_id']}")
+                        if result and "note_id" in result:
+                            st.success(f"Meeting notes indexed successfully!")
+                            st.info(f"Note ID: {result['note_id']}")
+                        else:
+                            st.error(" Failed to index meeting notes: No response from API")
                         
                     except Exception as e:
-                        st.error(f"❌ Failed to index notes: {str(e)}")
+                        st.error(f" Failed to index notes: {str(e)}")
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -311,14 +323,16 @@ with tab4:
 # ══════════════════════════════════════════════════════════════════════════
 
 st.divider()
-st.subheader("📋 Existing Analyst Notes")
+st.subheader("Existing Analyst Notes")
 
 if st.button("Load Notes for This Company"):
     with st.spinner("Loading notes..."):
         try:
             notes_data = api.get_analyst_notes(company["id"])
-            
-            if notes_data["total_notes"] == 0:
+
+            if not notes_data or "total_notes" not in notes_data:
+                st.error("Failed to load notes: No response from API")
+            elif notes_data["total_notes"] == 0:
                 st.info("No analyst notes submitted yet for this company.")
             else:
                 st.success(f"Found {notes_data['total_notes']} notes")
@@ -326,10 +340,10 @@ if st.button("Load Notes for This Company"):
                 for note in notes_data["notes"]:
                     source_icon = {
                         "interview_transcript": "🎤",
-                        "dd_finding": "🚩",
-                        "data_room_summary": "📁",
-                        "management_meeting": "👔"
-                    }.get(note["source_type"], "📝")
+                        "dd_finding": "",
+                        "data_room_summary": "",
+                        "management_meeting": ""
+                    }.get(note["source_type"], "")
                     
                     with st.expander(f"{source_icon} {note['source_type']} - {note['dimension']}"):
                         st.markdown(f"**Note ID:** `{note['note_id']}`")
@@ -345,7 +359,7 @@ if st.button("Load Notes for This Company"):
                             st.markdown(f"**Severity:** {severity_color.get(note['severity'], '')} {note['severity']}")
                         
                         st.markdown("**Content:**")
-                        st.text(note["content"])
+                        st.markdown(note["content"])
                         
         except Exception as e:
             st.error(f"Failed to load notes: {str(e)}")

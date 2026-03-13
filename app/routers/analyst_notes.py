@@ -285,40 +285,46 @@ async def get_analyst_notes(
     - dimension: Filter by dimension
     """
     try:
-        # Build filter
-        filter_dict = {"company_id": company_id}
-        
-        # Only filter by analyst note types (exclude SEC chunks)
+        # Analyst note types to include
         analyst_note_types = [
             "interview_transcript",
             "management_meeting",
             "dd_finding",
             "data_room_summary",
         ]
-        
-        if note_type:
-            filter_dict["source_type"] = note_type
-        else:
-            # Get only analyst notes, not SEC chunks
-            filter_dict["source_type"] = {"$in": analyst_note_types}
-        
-        if dimension:
-            filter_dict["dimension"] = dimension
-        
+
+        # Simple query - just company_id, filter the rest in Python
+        filter_dict = {"company_id": company_id}
+
         # Search ChromaDB
         results = _retriever._collection.get(
             where=filter_dict,
             include=["documents", "metadatas"],
-            limit=100,
+            limit=500,  # Get more, filter in Python
         )
-        
+
+        # Filter results in Python
         notes = []
         for i, doc_id in enumerate(results["ids"]):
             metadata = results["metadatas"][i]
+            source_type = metadata.get("source_type")
+
+            # Filter by note_type if specified, otherwise only analyst notes
+            if note_type:
+                if source_type != note_type:
+                    continue
+            else:
+                if source_type not in analyst_note_types:
+                    continue
+
+            # Filter by dimension if specified
+            if dimension and metadata.get("dimension") != dimension:
+                continue
+
             notes.append({
                 "note_id": doc_id,
-                "content": results["documents"][i][:500],  # Truncate for list
-                "source_type": metadata.get("source_type"),
+                "content": results["documents"][i],  # Full content
+                "source_type": source_type,
                 "dimension": metadata.get("dimension"),
                 "assessor": metadata.get("assessor"),
                 "interviewee": metadata.get("interviewee"),
@@ -326,6 +332,10 @@ async def get_analyst_notes(
                 "created_at": metadata.get("created_at"),
                 "confidence": metadata.get("confidence"),
             })
+
+            # Limit to 100 results after filtering
+            if len(notes) >= 100:
+                break
         
         return {
             "company_id": company_id,
