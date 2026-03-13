@@ -43,7 +43,7 @@ def _parse_level_from_str(level_str: str) -> int:
 
 # ─────────────────────────────────────────────────────────────────────────────
 
-st.title("🔍 Score Justification")
+st.title("Score Justification")
 st.caption("RAG-powered explanation of why a company received a specific dimension score.")
 
 col1, col2, col3, col4 = st.columns([2, 3, 1, 1])
@@ -140,7 +140,7 @@ if generate or auto_run:
         ):
             # Update progress messages
             if event_type == 'progress':
-                progress_placeholder.info(f"🔄 {event_data.get('message', '')}")
+                progress_placeholder.info(f"{event_data.get('message', '')}")
 
             # Stream LLM tokens
             elif event_type == 'token':
@@ -153,7 +153,7 @@ if generate or auto_run:
                 final_data['cited_evidence'] = event_data.get('cited_evidence', [])
                 final_data['gaps'] = event_data.get('gaps', [])
                 final_data['evidence_strength'] = event_data.get('evidence_strength', 'moderate')
-                progress_placeholder.success("✅ Justification complete!")
+                progress_placeholder.success("Justification complete!")
 
             # Error handling
             elif event_type == 'error':
@@ -208,13 +208,13 @@ with col_gap:
     gaps = j.get("gaps", [])
     if gaps:
         for g in gaps:
-            st.warning(g, icon="⚠")
+            st.warning(g)
     else:
-        st.warning(j.get("gap_to_next_level", "No gap data available."), icon="⚠")
+        st.warning(j.get("gap_to_next_level", "No gap data available."))
 
 # ── Evidence strength ─────────────────────────────────────────────────────────
 if j.get("evidence_strength"):
-    st.info(f"**Evidence Strength:** {j['evidence_strength']}", icon="📊")
+    st.info(f"**Evidence Strength:** {j['evidence_strength']}")
 
 # ── LLM summary ───────────────────────────────────────────────────────────────
 st.divider()
@@ -228,11 +228,11 @@ if rubric:
     st.subheader("Rubric Criteria Match")
     col_met, col_miss = st.columns(2)
     with col_met:
-        st.markdown("**✅ Criteria Met**")
+        st.markdown("**Criteria Met**")
         for c in rubric.get("current_criteria", []):
             st.success(c)
     with col_miss:
-        st.markdown("**❌ Criteria Missing**")
+        st.markdown("**Criteria Missing**")
         for c in rubric.get("missing_criteria", []):
             st.error(c)
 

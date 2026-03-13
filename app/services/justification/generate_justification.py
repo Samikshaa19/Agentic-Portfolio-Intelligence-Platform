@@ -101,11 +101,24 @@ async def generate_justification(
         ]
     }
 
-    retrieved_docs = retriever.retrieve(
-        query=query,
-        k=top_k,
-        filter_metadata=filter_metadata,
-    )
+    # Check if retriever is HyDERetriever and call with appropriate params
+    if isinstance(retriever, HyDERetriever):
+        retrieved_docs = await retriever.retrieve(
+            query=query,
+            dimension=dimension,
+            score=score,
+            level_name=level_name,
+            keywords=rubric_keywords,
+            k=top_k,
+            filter_metadata=filter_metadata,
+        )
+    else:
+        # HybridRetriever - no async needed
+        retrieved_docs = retriever.retrieve(
+            query=query,
+            k=top_k,
+            filter_metadata=filter_metadata,
+        )
 
     logger.info(
         "justification_evidence_retrieved",

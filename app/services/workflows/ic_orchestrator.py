@@ -220,7 +220,7 @@ class ICOrchestrator:
         strengths:  List[str],
     ) -> str:
         score = assessment.org_air_score
-        if score >= 70 and len(strengths) >= 2:
+        if score >= 60 and len(strengths) >= 2:
             return "PROCEED — Strong AI readiness with solid evidence base"
         elif score >= 50:
             return "PROCEED WITH CAUTION — Moderate AI readiness, gaps addressable"

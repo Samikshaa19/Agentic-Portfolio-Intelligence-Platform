@@ -23,12 +23,6 @@ REC_ICON  = {"Strong Buy": "🟢", "Buy": "🔵", "Hold": "🟡", "Sell": "🔴"
 REC_COLOR = {"Strong Buy": "success", "Buy": "info", "Hold": "warning", "Sell": "error",
              "PROCEED": "success", "PROCEED WITH CAUTION": "warning", "FURTHER DILIGENCE": "error"}
 
-DIM_ICONS = {
-    "data_infrastructure": "🗄", "ai_governance": "⚖", "technology_stack": "💻",
-    "talent": "👥", "leadership": "🎯", "use_case_portfolio": "📦", "culture": "🌱",
-}
-
-
 def score_color(score: float) -> str:
     lvl = get_level(score)
     return lvl.color
@@ -58,7 +52,7 @@ with col_dim:
     dim_selection = st.multiselect(
         "dim_input",
         options=DIM_KEYS,
-        format_func=lambda k: f"{DIM_ICONS.get(k,'')} {DIM_KEY_TO_LABEL[k]}",
+        format_func=lambda k: f"{DIM_KEY_TO_LABEL[k]}",
         placeholder="All dimensions",
         label_visibility="collapsed",
     )
@@ -210,14 +204,13 @@ if dimensions:
     for col, dim in zip(cols, dim_items):
         score = float(dim.get("score", 0))
         lvl_d = get_level(score)
-        icon  = DIM_ICONS.get(dim.get("key", ""), "📄")
         label = dim.get("label", DIM_KEY_TO_LABEL.get(dim.get("key", ""), ""))
         with col:
             st.markdown(
                 f'<div style="text-align:center;padding:12px 6px;'
                 f'background:var(--color-background-secondary);'
                 f'border-radius:8px;border-top:3px solid {lvl_d.color};">'
-                f'<div style="font-size:16px;">{icon}</div>'
+                f'<div style="font-size:16px;"></div>'
                 f'<div style="font-size:11px;color:var(--color-text-secondary);'
                 f'margin:4px 0;line-height:1.3">{label}</div>'
                 f'<div style="font-size:20px;font-weight:500;color:{lvl_d.color}">'
@@ -237,8 +230,7 @@ if dimensions:
         lvl_d = get_level(score)
         key   = dim.get("key", "")
         label = dim.get("label", DIM_KEY_TO_LABEL.get(key, key))
-        icon  = DIM_ICONS.get(key, "📄")
-        header = f"{icon} {label} — {score:.1f} ({lvl_d.label})"
+        header = f"{label} — {score:.1f} ({lvl_d.label})"
 
         with st.expander(header, expanded=False):
             col_prog, col_meta = st.columns([3, 1])

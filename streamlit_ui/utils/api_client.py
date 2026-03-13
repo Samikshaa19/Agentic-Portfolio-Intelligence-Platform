@@ -532,3 +532,56 @@ class APIClient:
             timeout=30
         )
         return self._handle_response(response)
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # SEARCH METHODS
+    # ══════════════════════════════════════════════════════════════════════════
+
+    def search_evidence(
+        self,
+        query: str,
+        company_id: str = "",
+        dimension: str = None,
+        top_k: int = 10
+    ) -> List[Dict[str, Any]]:
+        """
+        Search evidence chunks in ChromaDB.
+        GET /api/v1/search
+        """
+        params = {
+            "query": query,
+            "company_id": company_id,
+            "top_k": top_k
+        }
+        if dimension:
+            params["dimension"] = dimension
+
+        response = requests.get(
+            f"{self.base_url}/search",
+            params=params,
+            timeout=120
+        )
+        return self._handle_response(response)
+
+    def search_evidence_by_dimensions(
+        self,
+        query: str,
+        company_id: str,
+        top_k: int = 5
+    ) -> Dict[str, List[Dict[str, Any]]]:
+        """
+        Search evidence across all 7 dimensions at once.
+        GET /api/v1/search/dimensions
+        """
+        params = {
+            "query": query,
+            "company_id": company_id,
+            "top_k": top_k
+        }
+
+        response = requests.get(
+            f"{self.base_url}/search/dimensions",
+            params=params,
+            timeout=120
+        )
+        return self._handle_response(response)

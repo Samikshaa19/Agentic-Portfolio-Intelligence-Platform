@@ -322,7 +322,7 @@ with tab3:
         )
     with col_k3:
         st.markdown('<p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 4px;">Results</p>', unsafe_allow_html=True)
-        deep_k = st.number_input("deep_k", min_value=1, max_value=50, value=15, label_visibility="collapsed", key="deep_k")
+        deep_k = st.number_input("deep_k", min_value=1, max_value=50, value=5, label_visibility="collapsed", key="deep_k")
     with col_btn3:
         st.markdown('<p style="font-size:12px;color:transparent;margin:0 0 4px;">.</p>', unsafe_allow_html=True)
         dive = st.button("Search ▶", type="primary", use_container_width=True, disabled=not deep_query)
