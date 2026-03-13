@@ -5,9 +5,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from streamlit_ui.utils.api_client import APIClient
+from streamlit_ui.utils.theme import apply_page_theme, page_header
 from app.scoring.position_factor import PositionFactorCalculator
 
-st.set_page_config(page_title="H^R Calculator", page_icon="🏭", layout="wide")
+st.set_page_config(page_title="H^R Calculator", layout="wide")
+
+apply_page_theme()
 
 api = APIClient()
 
@@ -108,7 +111,7 @@ def pf_label(pf: float) -> str:
 with st.sidebar:
     st.header("🏭 H^R Calculator")
     st.caption("Industry AI Readiness scoring with position adjustment.")
-    st.divider()
+    
     try:
         health = api.health_check()
         if health.get("status") in ("healthy", "degraded"):
@@ -117,15 +120,14 @@ with st.sidebar:
             st.error("❌ API Offline")
     except Exception:
         st.error("❌ API Offline")
-    st.divider()
+    
     if st.button("🔄 Refresh Data", use_container_width=True):
         st.rerun()
 
 # ── Header ────────────────────────────────────────────────────────────────────
 
-st.title("🏭 H^R Industry AI Readiness Calculator")
-st.caption("Calculate industry-adjusted AI readiness scores for portfolio companies")
-st.divider()
+page_header("H^R Industry AI Readiness Calculator", "Calculate industry-adjusted AI readiness scores for portfolio companies")
+
 
 # ── Formula Reference ─────────────────────────────────────────────────────────
 
@@ -182,7 +184,7 @@ with st.expander("📐 Formula Reference", expanded=False):
             use_container_width=True,
         )
 
-st.divider()
+
 
 # ── Load API data ─────────────────────────────────────────────────────────────
 
@@ -422,7 +424,7 @@ with col_right:
 # PF SOURCE SELECTOR + CALCULATE BUTTON
 # =============================================================================
 
-st.divider()
+
 
 pf_source = st.radio(
     "Use Position Factor from:",
@@ -438,7 +440,7 @@ else:
 
 st.markdown(f"**Active PF: `{active_pf:+.4f}`** — {pf_label(active_pf)}")
 
-st.divider()
+
 
 calc_clicked = st.button(
     "🧮 Calculate H^R",
@@ -455,7 +457,7 @@ if calc_clicked:
     result = compute_hr(hr_base, active_pf)
     score  = result["hr_final"]
 
-    st.divider()
+    
     st.subheader("📊 H^R Calculation Results")
 
     # ── Top metrics row ───────────────────────────────────────────────────────
@@ -489,7 +491,7 @@ if calc_clicked:
         if result["was_clamped"]:
             st.caption("⚠️ Raw value was clamped to [0, 100]")
 
-    st.divider()
+    
 
     # ── Step breakdown + visualization ────────────────────────────────────────
     res_left, res_right = st.columns([1, 1], gap="large")
@@ -593,7 +595,7 @@ if calc_clicked:
         )
 
     # ── Summary callout ───────────────────────────────────────────────────────
-    st.divider()
+    
     st.info(f"""
 **Calculation Summary**
 

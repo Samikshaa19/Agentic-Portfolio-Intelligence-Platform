@@ -18,8 +18,11 @@ from streamlit_ui.utils.shared import (
     DIM_KEYS, DIM_KEY_TO_LABEL,
     get_level, level_badge, confidence_chip,
 )
+from streamlit_ui.utils.theme import apply_page_theme, page_header
 
-st.set_page_config(page_title="Justification | Org-AI-R", page_icon="🔍", layout="wide")
+st.set_page_config(page_title="Justification | Org-AI-R", layout="wide")
+
+apply_page_theme()
 
 api = APIClient()
 
@@ -43,8 +46,7 @@ def _parse_level_from_str(level_str: str) -> int:
 
 # ─────────────────────────────────────────────────────────────────────────────
 
-st.title("Score Justification")
-st.caption("RAG-powered explanation of why a company received a specific dimension score.")
+page_header("Score Justification", "RAG-powered explanation of why a company received a specific dimension score.")
 
 col1, col2, col3, col4 = st.columns([2, 3, 1, 1])
 with col1:
