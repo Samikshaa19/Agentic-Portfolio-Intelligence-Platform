@@ -10,6 +10,8 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110-009688?logo=fastapi)](https://fastapi.tiangolo.com)
 [![Snowflake](https://img.shields.io/badge/Snowflake-Database-29B5E8?logo=snowflake)](https://snowflake.com)
 [![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B?logo=streamlit)](https://streamlit.io)
+[![ChromaDB](https://img.shields.io/badge/ChromaDB-RAG-orange)](https://docs.trychroma.com)
+[![Airflow](https://img.shields.io/badge/Airflow-2.x-017CEE?logo=apacheairflow)](https://airflow.apache.org)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python)](https://python.org)
 
 ---
@@ -28,6 +30,7 @@
 - [Running the Platform](#running-the-platform)
 - [API Documentation](#api-documentation)
 - [Scoring Pipeline](#scoring-pipeline)
+- [RAG & Search Pipeline (CS4)](#rag--search-pipeline-cs4)
 - [Evidence Collection](#evidence-collection)
 - [Testing](#testing)
 - [Deployment](#deployment)
@@ -42,6 +45,8 @@
 
 The PE Org-AI-R platform helps private equity firms assess the **AI readiness** of portfolio companies and acquisition targets. It exposes the **Say-Do Gap** — the difference between what companies claim about AI in SEC filings versus their actual AI investment signals.
 
+**CS4 extends the platform with a full RAG & Search pipeline** that answers the IC's core question: *"Why did JPMorgan score 72 on AI Governance?"* — with cited evidence, identified gaps, and an LLM-generated IC memo paragraph.
+
 ### Core Capabilities
 
 | Capability | Description |
@@ -50,16 +55,21 @@ The PE Org-AI-R platform helps private equity firms assess the **AI readiness** 
 | Multi-Dimensional Scoring | Evaluates 7 weighted AI-readiness dimensions |
 | Full Org-AI-R Pipeline | End-to-end: evidence → V^R → H^R → Synergy → Final Score |
 | Evidence Collection | Automated ingestion from SEC EDGAR, job boards, patents, websites |
+| **RAG Evidence Search** | **Hybrid ChromaDB + BM25 + RRF search over indexed evidence** |
+| **Score Justification** | **LLM-generated IC memos with cited evidence and gap analysis** |
+| **IC Meeting Prep** | **One-click package: strengths, risks, and justifications across all 7 dimensions** |
+| **HyDE Query Expansion** | **Hypothetical Document Embeddings improve retrieval recall** |
+| **Nightly Indexing DAG** | **Airflow pipeline keeps ChromaDB fresh from CS2 signals** |
 | Investment Memo Generation | PE-style memos via Claude AI (Anthropic) |
 
 ### Deployed Links
 
 | Resource | URL |
 |---|---|
-| Live Application | https://pe-orgair-ui.onrender.com/ |
+| Live Application | http://3.238.229.221:8501/ |
 | Swagger API | https://pe-orgair-api.onrender.com/docs |
-| Codelab | https://codelabs-preview.appspot.com/?file_id=1hs58bY0gHoOKD4AJIBdaHVgY-mVyQNgn17k1l-46UXo#0 |
-| Video Presentation | [Watch on SharePoint](https://northeastern-my.sharepoint.com/:v:/g/personal/gupta_samik_northeastern_edu/IQBrKEc8Zd2USaNVIIV2BxKPAVKVQtjK0oMoku1AV12N2iA?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJTdHJlYW1XZWJBcHAiLCJyZWZlcnJhbFZpZXciOiJTaGFyZURpYWxvZy1MaW5rIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXcifX0%3D&e=pv3Elh) |
+| Codelab | https://codelabs-preview.appspot.com/?file_id=1kX1iQqu4YM3XUEZyI9U2A-_b2k6D39ZAeFSnF4FmIyA#0 |
+| Video Presentation | [Watch on SharePoint](https://northeastern-my.sharepoint.com/:v:/g/personal/gupta_samik_northeastern_edu/IQBrKEc8Zd2USaNVIIV2BxKPAVKVQtjK0oMoku1AV12N2iA) |
 
 ---
 
@@ -80,7 +90,6 @@ Org-AI-Rⱼ,ₜ = (1 − β) · [α · V^R_org,j(t) + (1 − α) · H^R_org,k(t)
 
 ```
 V^R = D̄_w × (1 − 0.25 × CV_D) × TalentRiskAdj
-
 TalentRiskAdj = 1 − 0.15 × max(0, TC − 0.25)
 ```
 
@@ -95,10 +104,28 @@ H^R = H^R_base × (1 + 0.15 × PositionFactor)
 ## Architecture
 
 ```
-Diagram: https://drive.google.com/file/d/1Lf1HIuNp9F5kZNLsNwiyC-fTdwWLm-es/view?usp=sharing 
+CS1 (Company Service)  CS2 (Evidence Collection)  CS3 (Scoring Engine)
+        │                        │                         │
+        └────────────────────────┼─────────────────────────┘
+                                 │
+                         CS4 RAG Service
+                                 │
+              ┌──────────────────┼──────────────────┐
+              │                  │                  │
+     HybridRetriever      JustificationPipeline   AirflowDAG
+     (ChromaDB+BM25+RRF)  (Match→Gaps→LLM)       (Nightly Index)
+              │                  │
+      HyDERetriever         ICOrchestrator
+      (Query Expansion)     (7-dim Package)
+              │
+       FastAPI Endpoints          Streamlit UI
+       /search                    Investment Search
+       /search/dimensions         Score Justification
+       /justify                   IC Meeting Prep
+       /rag/ic-prep               Assessment Dashboard
+```
 
 ---
-
 
 ## Project Structure
 
@@ -107,138 +134,72 @@ pe-org-air-platform/
 │
 ├── app/
 │   ├── main.py
-│   ├── config.py
-│   ├── errors.py
-│   ├── logging_config.py
-│   │
 │   ├── models/
-│   │   ├── assessment.py
-│   │   ├── assessment_state_machine.py
-│   │   ├── board.py
-│   │   ├── company.py
-│   │   ├── dimension.py
-│   │   ├── document.py
-│   │   ├── enums.py
-│   │   ├── evidence.py
-│   │   ├── health.py
-│   │   ├── industry.py
-│   │   ├── leadership.py
-│   │   ├── pagination.py
-│   │   └── signal.py
-│   │
 │   ├── routers/
-│   │   ├── assessments.py
-│   │   ├── companies.py
-│   │   ├── dimension_scores.py
-│   │   ├── documents.py
-│   │   ├── health.py
-│   │   ├── industries.py
-│   │   ├── scoring.py
-│   │   └── signal.py
-│   │
+│   │   ├── search.py              ← CS4: hybrid evidence search
+│   │   ├── justify.py             ← CS4: RAG score justification
+│   │   └── ic_prep.py             ← CS4: IC meeting package
 │   ├── services/
-│   │   ├── assessments_service.py
-│   │   ├── company_service.py
-│   │   ├── dimension_scores_service.py
-│   │   ├── evidence_counter.py
-│   │   ├── industry_service.py
-│   │   ├── integration_service.py
-│   │   ├── leadership_signal_service.py
-│   │   ├── redis_cache.py
-│   │   ├── s3_storage.py
-│   │   ├── scoring_service.py
-│   │   ├── sec_edgar_service.py
-│   │   ├── signal_service.py
-│   │   └── snowflake.py
-│   │
-│   ├── pipelines/
-│   │   ├── board_analyzer.py
-│   │   ├── chunker.py
-│   │   ├── document_parser.py
-│   │   ├── glassdoor_collector.py
-│   │   ├── job_signals.py
-│   │   ├── leadership_signals.py
-│   │   ├── patent_signals.py
-│   │   ├── say_score_analyzer.py
-│   │   ├── sec_edgar.py
-│   │   ├── sec_item_analyzer.py
-│   │   ├── tech_signals.py
-│   │   └── collectors/
-│   │       ├── base_collector.py
-│   │       ├── hardcoded_collector.py
-│   │       ├── news_collector.py
-│   │       └── website_collector.py
-│   │
+│   │   ├── retrieval/
+│   │   │   ├── hybrid.py          ← HybridRetriever + HyDERetriever
+│   │   │   └── dimension_mapper.py
+│   │   ├── generation/
+│   │   │   └── generator.py       ← CitedEvidence + _match_to_rubric()
+│   │   ├── justification/
+│   │   │   ├── generate_justification.py
+│   │   │   ├── gap_analysis.py    ← _identify_gaps() + _assess_strength()
+│   │   │   └── llm_orchestration.py
+│   │   ├── workflows/
+│   │   │   ├── ic_orchestrator.py
+│   │   │   └── ic_strengths_risks.py
+│   │   ├── integration/
+│   │   │   ├── cs1_company_service.py
+│   │   │   ├── cs2_client.py
+│   │   │   └── cs3_client.py
+│   │   └── llm/
+│   │       └── router.py          ← LiteLLM multi-provider router
 │   ├── scoring/
-│   │   ├── __init__.py
-│   │   ├── confidence_calculator.py
-│   │   ├── evidence_helpers.py
-│   │   ├── evidence_mapper.py
-│   │   ├── hr_calculator.py
-│   │   ├── investment_memo_generator.py
-│   │   ├── position_factor.py
-│   │   ├── rubric_scorer.py
-│   │   ├── synergy_calculator.py
-│   │   ├── talent_concentration.py
-│   │   ├── utils.py
-│   │   └── vr_calculator.py
-│   │
-│   ├── reports/
-│   │   └── patent_report.py
-│   │
-│   └── database/
-│       └── schema.sql
+│   └── pipelines/
 │
 ├── streamlit_ui/
 │   ├── home.py
 │   ├── pages/
+│   │   ├── assessment.py          ← CS4: Org-AI-R score breakdown
+│   │   ├── justification.py       ← CS4: RAG score justification
+│   │   ├── ic_prep.py             ← CS4: IC meeting package
+│   │   ├── investment_search.py   ← CS4: hybrid evidence search (3 tabs)
 │   │   ├── collection_dashboard.py
 │   │   ├── data_management.py
 │   │   ├── hr_calculator.py
 │   │   ├── scoring_memo.py
 │   │   ├── signal_analysis.py
-│   │   ├── streamlit_app.py
 │   │   └── vr_calculator.py
 │   └── utils/
-│       └── api_client.py
+│       ├── api_client.py
+│       └── shared.py              ← CS4: shared constants + helpers
+│
+├── airflow/
+│   ├── dags/
+│   │   └── evidence_indexing_dag.py  ← CS4: nightly ChromaDB indexing
+│   ├── Dockerfile
+│   └── docker-compose-airflow.yml
 │
 ├── scripts/
-│   ├── calculate_say_scores.py
-│   ├── collect_evidence.py
-│   ├── fetch_evidence_stats.py
-│   ├── integration_service_scripts.py
-│   ├── sample_JSON.py
-│   └── upload_to_s3.py
+│   └── populate_chromadb.py       ← CS4: local ChromaDB population
 │
 ├── tests/
-│   ├── api/
-│   │   ├── test_assessments_api.py
-│   │   ├── test_companies_api.py
-│   │   └── test_dimension_scores_api.py
-│   ├── integration/
-│   │   ├── test_snowflake_assessments.py
-│   │   ├── test_snowflake_companies.py
-│   │   └── test_snowflake_dimension_scores.py
-│   ├── unit/
-│   │   ├── test_models_assessment.py
-│   │   ├── test_models_company.py
-│   │   ├── test_models_dimension_score.py
-│   │   └── test_rubric_scorer.py
-│   ├── conftest.py
-│   ├── test_board_analyzer.py
-│   ├── test_evidence_mapper_integration.py
-│   ├── test_leadership.py
-│   ├── test_scoring_pipeline.py
-│   ├── test_talent_concetration.py
-│   └── test_tc_standalone.py
+│   └── cs4/
+│       ├── test_justify_api.py
+│       ├── test_hyde_wiring.py
+│       ├── test_gap_analysis.py
+│       ├── test_hybrid.py
+│       └── test_evidence_indexing_dag.py
 │
-├── reports/
-│   └── evidence_stats.md
-│
+├── chroma_data/                   ← local ChromaDB (gitignored)
+├── docker/
+│   └── docker-compose.yml
 ├── .env.example
 ├── pyproject.toml
-├── requirements.txt
-├── render.yaml
 └── README.md
 ```
 
@@ -247,45 +208,36 @@ pe-org-air-platform/
 ## Case Studies
 
 ### Case Study 1 — Platform Foundation
-
-| Component | Description |
-|---|---|
-| FastAPI Application | RESTful endpoints with auto-generated OpenAPI docs |
-| Pydantic v2 Models | Type-safe validation at API boundaries |
-| Snowflake Integration | Companies, industries, assessments, dimension scores |
-| Redis Caching | TTL-based read-through cache with pattern invalidation |
-| Assessment State Machine | DRAFT → IN_PROGRESS → SUBMITTED → APPROVED → SUPERSEDED |
+Company service, Snowflake schema, Redis caching, assessment state machine, FastAPI endpoints.
 
 ### Case Study 2 — Evidence Collection
-
-| Component | Description |
-|---|---|
-| SEC EDGAR Pipeline | Download, parse, and chunk 10-K, 10-Q, 8-K, DEF 14A filings |
-| Job Signal Collector | LinkedIn + Indeed AI/ML job posting analysis |
-| Patent Signal Collector | Google Patents CPC G06N filtering via Playwright |
-| Tech Stack Collector | Company website + GitHub technology detection |
-| Leadership Collector | Executive AI background scoring |
-| Say Score Analyzer | AI keyword density measurement in SEC filings |
+SEC EDGAR pipeline, job signal collector, patent signals, tech stack detection, leadership scoring, Say Score analyzer.
 
 ### Case Study 3 — AI Scoring Engine
+Evidence mapper, rubric scorer, V^R / H^R / Synergy / Org-AI-R calculators, Glassdoor collector, board analyzer, confidence intervals.
 
-| Task | Component | Description |
+### Case Study 4 — RAG & Search
+
+| Lab | Task | Description |
 |---|---|---|
-| 5.0a | Evidence Mapper | 9 signal sources → 7 dimensions with primary/secondary weights |
-| 5.0b | Rubric Scorer | 5-level qualitative rubrics for all 7 dimensions |
-| 5.0c | Glassdoor Collector | Employee review culture signal analysis |
-| 5.0d | Board Analyzer | DEF 14A proxy statement governance scoring |
-| 5.0e | Talent Concentration | Key-person risk from job metadata |
-| 5.1 | Decimal Utilities | Weighted mean, std dev, CV with Decimal precision |
-| 5.2 | V^R Calculator | Full venture readiness formula with audit logging |
-| 5.3 | Property-Based Tests | Hypothesis tests (500 examples each) |
-| 6.0a | Position Factor | Company position relative to sector peers |
-| 6.0b | Integration Service | End-to-end CS1/CS2 → Org-AI-R pipeline |
-| 6.1 | H^R Calculator | Industry AI readiness with position adjustment |
-| 6.2 | Confidence Calculator | SEM-based 95% confidence intervals |
-| 6.3 | Synergy Calculator | Alignment × timing factor synergy score |
-| 6.4 | Org-AI-R Calculator | Final weighted composite score |
-| 6.5 | Portfolio Results | 13-company scored portfolio |
+| Lab 7 | 7.0a | CS1 Company Service Client — TTL-cached company context |
+| Lab 7 | 7.0b | CS2 Evidence Client — rich content paragraph builder |
+| Lab 7 | 7.0c | CS3 Scoring Client — dimension scores + rubric data |
+| Lab 8 | 8.0a | Dimension Mapper — CS2 signals → 7 dimensions with weights |
+| Lab 8 | 8.0b | HybridRetriever — ChromaDB dense + BM25 sparse + RRF fusion |
+| Lab 8 | 8.0c | Evidence Indexing DAG — nightly Airflow pipeline to ChromaDB |
+| Lab 8 | 8.0d | Analyst Notes Collector — submit interviews and DD findings |
+| Lab 8 | 8.0e | HyDERetriever — hypothetical document embedding query expansion |
+| Lab 9 | 9.0a | Evidence Matcher — `_match_to_rubric()` with keyword scoring |
+| Lab 9 | 9.0b | Gap Analysis — `_identify_gaps()` and `_assess_strength()` |
+| Lab 9 | 9.0c | LLM Orchestration — IC memo generation with PII/injection protection |
+| Lab 9 | 9.0d | Justification Coordinator — `generate_justification()` wiring |
+| Lab 10 | 10.0a | IC Orchestrator — `prepare_meeting()` across all 7 dimensions |
+| Lab 10 | 10.0b | Strengths & Risks — Level ≥ 4 strengths, talent/evidence risks |
+| Lab 11 | 11.0a | Search API — `GET /search` and `GET /search/dimensions` |
+| Lab 11 | 11.0b | Justification API — `POST /justify` with HyDE retriever |
+| Lab 11 | 11.0c | IC Prep API — `POST /rag/ic-prep` with focus_dimensions |
+| Lab 11 | 11.0d | Test Suite — justify API, HyDE wiring, gap analysis |
 
 ---
 
@@ -311,11 +263,12 @@ pe-org-air-platform/
 
 ## Prerequisites
 
-- Python 3.11+
+- Python 3.11–3.13
 - Docker & Docker Compose 2.0+
 - Snowflake account (warehouse, database, schema)
 - AWS account (S3 bucket + IAM credentials)
-- Anthropic API key (for investment memo generation)
+- Anthropic API key (for justification + memo generation)
+- LiteLLM-compatible API key (OpenAI or Anthropic) for HyDE
 
 ---
 
@@ -334,7 +287,7 @@ cd pe-org-air-platform
 cp .env.example .env
 ```
 
-Edit `.env` with your credentials:
+Edit `.env`:
 
 ```env
 # Snowflake
@@ -344,12 +297,10 @@ SNOWFLAKE_PASSWORD=your_password
 SNOWFLAKE_DATABASE=PE_ORGAIR
 SNOWFLAKE_SCHEMA=PUBLIC
 SNOWFLAKE_WAREHOUSE=COMPUTE_WH
-SNOWFLAKE_ROLE=your_role          # optional
 
 # Redis
-REDIS_HOST=redis                  # use 'localhost' for local dev
+REDIS_HOST=redis
 REDIS_PORT=6379
-REDIS_DB=0
 
 # AWS S3
 AWS_ACCESS_KEY_ID=your_access_key_id
@@ -357,64 +308,60 @@ AWS_SECRET_ACCESS_KEY=your_secret_access_key
 AWS_REGION=us-east-1
 S3_BUCKET=your_s3_bucket_name
 
-# Anthropic (for investment memo generation)
+# LLM (for justification + HyDE)
 ANTHROPIC_API_KEY=your_anthropic_api_key
+OPENAI_API_KEY=your_openai_api_key       # optional fallback
 CLAUDE_MODEL=claude-haiku-4-5-20251001
 
-# Application
-APP_ENV=local
-APP_VERSION=1.0.0
+# Airflow (for evidence indexing DAG)
+AIRFLOW_API_BASE=http://localhost:8080/api/v1
+CS2_API_BASE=http://host.docker.internal:8000/api/v1
+CS4_CHROMA_DIR=/opt/airflow/chroma_db
 ```
 
-### 3. Initialize Snowflake Schema
-
-Run `app/database/schema.sql` in your Snowflake worksheet or via SnowSQL:
+### 3. Install Dependencies
 
 ```bash
-snowsql -a <account> -u <user> -f app/database/schema.sql
-```
-
-### 4. Install Dependencies
-
-```bash
-# Using Poetry (recommended)
 poetry install
-
-# Using pip
-pip install -r requirements.txt
-
-# Install Playwright for patent signals
 playwright install chromium
+```
+
+### 4. Populate ChromaDB (CS4)
+
+Before using search or justification, index evidence into ChromaDB:
+
+```bash
+# Start FastAPI first
+poetry run uvicorn app.main:app --reload --port 8000
+
+# Then populate ChromaDB from CS2 signals
+poetry run python scripts/populate_chromadb.py
 ```
 
 ### 5. Run with Docker
 
 ```bash
 cd docker
-docker-compose up -d
+docker compose up -d
 ```
 
-API available at `http://localhost:8000`
-
-### 6. Run Locally (Development)
+### 6. Run Airflow (Evidence Indexing)
 
 ```bash
-# Start Redis only
-docker-compose up -d redis
-
-# Update .env: set REDIS_HOST=localhost
-
-# Start FastAPI
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+cd airflow
+docker compose -f docker-compose-airflow.yml up -d
 ```
+
+Airflow UI: `http://localhost:8080` (airflow / airflow)
+Enable the `evidence_indexing_nightly` DAG to run at 2 AM automatically, or trigger manually.
 
 ### 7. Start the Streamlit UI
 
 ```bash
-streamlit run streamlit_ui/home.py
+poetry run streamlit run streamlit_ui/home.py
 ```
 
-UI available at `http://localhost:8501`
+UI: `http://localhost:8501`
 
 ---
 
@@ -424,132 +371,103 @@ UI available at `http://localhost:8501`
 
 | Variable | Required | Description |
 |---|:---:|---|
-| SNOWFLAKE_ACCOUNT | Yes | Snowflake account identifier |
-| SNOWFLAKE_USER | Yes | Username |
-| SNOWFLAKE_PASSWORD | Yes | Password |
-| SNOWFLAKE_DATABASE | Yes | Database name (PE_ORGAIR) |
-| SNOWFLAKE_SCHEMA | Yes | Schema name (PUBLIC) |
-| SNOWFLAKE_WAREHOUSE | Yes | Warehouse name |
-| SNOWFLAKE_ROLE | No | Role (optional) |
-| REDIS_HOST | Yes | Redis hostname |
-| REDIS_PORT | Yes | Redis port (6379) |
-| AWS_ACCESS_KEY_ID | Yes | AWS access key |
-| AWS_SECRET_ACCESS_KEY | Yes | AWS secret key |
-| AWS_REGION | Yes | AWS region |
-| S3_BUCKET | Yes | S3 bucket name |
-| ANTHROPIC_API_KEY | Yes | Anthropic API key for Claude |
-| CLAUDE_MODEL | No | Claude model ID (defaults to haiku) |
-
-### Caching Strategy
-
-| Data | TTL | Invalidation Trigger |
-|---|:---:|---|
-| Company by ID | 5 min | On update or delete |
-| Industry list | 1 hour | On create |
-| Assessment | 2 min | On status change |
-| Dimension weights | 24 hours | Configuration change |
+| SNOWFLAKE_* | Yes | Snowflake connection credentials |
+| REDIS_HOST / REDIS_PORT | Yes | Redis cache |
+| AWS_* / S3_BUCKET | Yes | S3 for memos and Glassdoor data |
+| ANTHROPIC_API_KEY | Yes | LLM for justification + HyDE |
+| OPENAI_API_KEY | No | LiteLLM fallback provider |
+| AIRFLOW_API_BASE | No | Airflow REST API for DAG triggers |
+| CS2_API_BASE | No | CS2 signals endpoint (used by DAG) |
+| CS4_CHROMA_DIR | No | ChromaDB path inside Airflow container |
 
 ---
 
 ## Running the Platform
 
-### Collect Evidence for All Companies
+### Two terminals required
 
 ```bash
-# Collect all signal types for all companies
+# Terminal 1 — FastAPI backend
+poetry run uvicorn app.main:app --reload --port 8000
+
+# Terminal 2 — Streamlit UI
+poetry run streamlit run streamlit_ui/home.py
+```
+
+### Collect Evidence
+
+```bash
 python scripts/collect_evidence.py --companies all --signals all
-
-# Collect specific signals for specific tickers
 python scripts/collect_evidence.py --companies JPM,GS --signals job,leadership
-
-# Single company, all signals
-python scripts/collect_evidence.py --ticker WMT --signals all
 ```
 
-Available signal types: `job`, `leadership`, `tech`, `patent`, `board`
-
-### Calculate Say Scores
+### Populate ChromaDB (CS4)
 
 ```bash
-python scripts/calculate_say_scores.py
-```
-
-### Generate Evidence Report
-
-```bash
-python scripts/fetch_evidence_stats.py
-# Output: reports/evidence_stats.md
+poetry run python scripts/populate_chromadb.py
 ```
 
 ---
 
 ## API Documentation
 
-Interactive docs available at runtime:
-- **Swagger UI**: `http://localhost:8000/docs`
-- **ReDoc**: `http://localhost:8000/redoc`
+Interactive docs: `http://localhost:8000/docs`
 
-### Core Endpoints
+### CS4 RAG Endpoints
 
-#### Health
-```
-GET /api/v1/health
-```
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/v1/search` | Hybrid evidence search (dense + BM25 + RRF) |
+| `GET` | `/api/v1/search/dimensions` | Search all 7 dimensions simultaneously |
+| `POST` | `/api/v1/justify` | RAG score justification with cited evidence |
+| `POST` | `/api/v1/rag/ic-prep` | Full IC meeting package across dimensions |
 
-#### Companies
-```
-POST   /api/v1/companies
-GET    /api/v1/companies
-GET    /api/v1/companies/{id}
-PUT    /api/v1/companies/{id}
-DELETE /api/v1/companies/{id}
-```
+### `POST /api/v1/justify` — Request Body
 
-#### Assessments
-```
-POST   /api/v1/assessments
-GET    /api/v1/assessments
-GET    /api/v1/assessments/{id}
-PATCH  /api/v1/assessments/{id}/status
+```json
+{
+  "company_id": "JPM",
+  "dimension": "ai_governance",
+  "score": 72.1,
+  "level": 3,
+  "level_name": "Developing",
+  "rubric_criteria": "Basic AI governance policies in place",
+  "rubric_keywords": ["governance", "ethics", "policy", "oversight"],
+  "top_k": 15
+}
 ```
 
-#### Dimension Scores
-```
-POST  /api/v1/assessments/{id}/scores
-GET   /api/v1/assessments/{id}/scores
-PUT   /api/v1/scores/{id}
-GET   /api/v1/dimension-weights
+### `POST /api/v1/rag/ic-prep` — Request Body
+
+```json
+{
+  "company_id": "NVDA",
+  "focus_dimensions": ["ai_governance", "talent"]  // optional
+}
 ```
 
-#### Documents
-```
-POST /api/v1/documents/sec-edgar/download
-GET  /api/v1/documents/sec-edgar/download-zip
-```
+### `POST /api/v1/rag/ic-prep` — Response Structure
 
-#### Signals
-```
-POST /api/v1/signals/collect-job-signals
-POST /api/v1/signals/collect-tech-signals
-POST /api/v1/signals/collect-patent-signals
-POST /api/v1/signals/collect-leadership-signals
-POST /api/v1/signals/collect-board-signals
-POST /api/v1/signals/collect-sec-item1-signals
-POST /api/v1/signals/collect-sec-item1a-signals
-POST /api/v1/signals/collect-sec-item7-signals
-GET  /api/v1/signals/companies/{id}
-GET  /api/v1/signals/companies/{id}/summary
-POST /api/v1/signals/companies/{id}/summary/refresh
-```
-
-#### Scoring (CS3)
-```
-GET  /api/v1/scoring/companies/{id}/dimensions
-GET  /api/v1/scoring/companies/{id}/vr
-GET  /api/v1/scoring/companies/{id}/org-air
-POST /api/v1/scoring/companies/{id}/memo
-POST /api/v1/scoring/companies/vr/batch
-POST /api/v1/scoring/companies/compare
+```json
+{
+  "company_id": "NVDA",
+  "overall_score": 63.6,
+  "recommendation": "PROCEED WITH CAUTION",
+  "executive_summary": "...",
+  "strengths": ["Ai Governance: Level 5 (Excellent) — 5 evidence items"],
+  "risks": ["High talent concentration (0.28) — key person risk"],
+  "dimensions": [
+    {
+      "key": "ai_governance",
+      "label": "AI Governance",
+      "score": 84.7,
+      "level": 5,
+      "level_name": "Excellent",
+      "summary": "...",
+      "gap": "No evidence of 'ISO 42001 certification'"
+    }
+  ]
+}
 ```
 
 ---
@@ -568,61 +486,84 @@ POST /api/v1/scoring/companies/compare
 | Use Case Portfolio | 0.10 | Deployed AI use cases and ROI |
 | Culture & Change | 0.05 | Innovation culture and agility |
 
-### Signal-to-Dimension Mapping (Table 1)
-
-> `(P)` = Primary contribution. All weights per source sum to 1.0.
-
-| CS2 Source | Data Infra | AI Gov | Tech Stack | Talent | Leadership | Use Case | Culture |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| technology_hiring | 0.10 | — | 0.20 | 0.70 (P) | — | — | — |
-| innovation_activity | 0.20 | — | 0.50 (P) | — | — | 0.30 | — |
-| digital_presence | 0.60 (P) | — | 0.40 | — | — | — | — |
-| leadership_signals | — | 0.25 | — | — | 0.60 (P) | — | 0.15 |
-| sec_item_1_business | — | — | 0.30 | — | — | 0.70 (P) | — |
-| sec_item_1a_risk | 0.20 | 0.80 (P) | — | — | — | — | — |
-| sec_item_7_mda | 0.20 | — | — | — | 0.50 (P) | 0.30 | — |
-| glassdoor_reviews | — | — | — | 0.10 | 0.10 | — | 0.80 (P) |
-| board_composition | — | 0.70 (P) | — | — | 0.30 | — | — |
-
 ### Path A + Path B Score Combination
 
 ```
 Combined Score = 0.60 × Path A (quantitative) + 0.40 × Path B (qualitative)
 ```
 
-| Path | Method | Description |
-|---|---|---|
-| Path A | Evidence Mapper | Weighted contributions from CS2 signal scores |
-| Path B | Rubric Scorer | 5-level qualitative rubrics evaluated against extracted evidence text |
+---
 
-### 5-Level Rubric (Example: Talent Dimension)
+## RAG & Search Pipeline (CS4)
 
-| Level | Score Range | Criteria |
-|:---:|:---:|---|
-| 5 | 80 - 100 | ML platform team, 20+ specialists, AI research capability |
-| 4 | 60 - 79 | Established team (10-20), active hiring, retention programs |
-| 3 | 40 - 59 | Small team (3-10 data scientists), growing capability |
-| 2 | 20 - 39 | 1-2 data scientists, high turnover, limited depth |
-| 1 | 0 - 19 | No AI talent, vendor-dependent |
-
-### Sector-Specific V^R Weights
-
-| Sector | Data Infra | AI Gov | Tech Stack | Talent | Leadership | Use Case | Culture |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| Technology | 0.25 | 0.15 | 0.20 | 0.20 | 0.10 | 0.05 | 0.05 |
-| Financial | 0.25 | 0.25 | 0.15 | 0.15 | 0.10 | 0.05 | 0.05 |
-| Healthcare | 0.25 | 0.25 | 0.15 | 0.15 | 0.10 | 0.05 | 0.05 |
-| Retail | 0.25 | 0.15 | 0.15 | 0.15 | 0.10 | 0.15 | 0.05 |
-| Manufacturing | 0.25 | 0.20 | 0.15 | 0.15 | 0.10 | 0.10 | 0.05 |
-| Business Services | 0.25 | 0.20 | 0.15 | 0.15 | 0.10 | 0.10 | 0.05 |
-
-### Confidence Interval (Spearman-Brown Reliability)
+### Architecture
 
 ```
-ρ = (n × r) / (1 + (n − 1) × r)
-SEM = σ × √(1 − ρ)
-95% CI = score ± 1.96 × SEM
+Query
+  │
+  ├──► dense_retrieve()   ChromaDB cosine similarity  (weight 0.6)
+  │    SentenceTransformer('all-MiniLM-L6-v2')
+  │
+  └──► sparse_retrieve()  BM25Okapi keyword ranking   (weight 0.4)
+              │
+              ▼
+        _rrf_fusion()
+        RRF_score(d) = Σ_r  w_r / (rrf_k + rank_r(d))
+              │
+              ▼
+        Top-k RetrievedDocument list
 ```
+
+### HyDE Query Expansion
+
+Used automatically on `/justify` calls. Short rubric keywords (e.g. `"board AI oversight"`) are expanded into a hypothetical evidence passage by the LLM before embedding:
+
+```
+Original query: "board AI oversight"
+        │
+        ▼
+LLM generates hypothesis:
+"The Board established a dedicated AI Risk Committee in 2022,
+ with quarterly oversight of model governance, chaired by an
+ independent director with machine learning expertise."
+        │
+        ▼
+blended_query = original_query + " " + hypothesis
+        │
+        ▼
+HybridRetriever.retrieve(blended_query, ...)
+```
+
+### Justification Pipeline
+
+```
+(score, dimension)
+        │
+        ▼ Step 1 — HyDE retrieval
+retrieved_docs (top 15)
+        │
+        ▼ Step 2 — _match_to_rubric()   [Member B]
+cited_evidence (top 5, keyword-ranked)
+        │
+        ▼ Step 3 — _identify_gaps()     [Member A]
+gaps (up to 5, next-level keywords missing from evidence)
+        │
+        ▼ Step 4 — _assess_strength()   [Member A]
+evidence_strength: strong | moderate | weak
+        │
+        ▼ Step 5 — orchestrate_justification()  [Member C]
+summary (150–200 word IC memo paragraph)
+```
+
+### Nightly Evidence Indexing DAG
+
+```
+Every night at 2 AM:
+  fetch_evidence  → GET /api/v1/companies → GET /api/v1/signals/companies/{id}
+  index_evidence  → DimensionMapper + HybridRetriever.index_documents()
+```
+
+The DAG is idempotent — re-runs silently skip already-indexed signals via ChromaDB's upsert behaviour.
 
 ---
 
@@ -630,36 +571,19 @@ SEM = σ × √(1 − ρ)
 
 ### What Companies SAY (SEC Filings)
 
-| Filing | Sections Extracted | Purpose |
+| Filing | Sections | Purpose |
 |---|---|---|
-| 10-K | Item 1 (Business), Item 1A (Risk), Item 7 (MD&A) | Strategy, risks, investment |
-| 10-Q | Item 1A, Item 2 (MD&A) | Quarterly updates |
-| 8-K | Item 8.01 | Material AI announcements |
-| DEF 14A | Executive Compensation, Board Bios | Governance, leadership |
+| 10-K | Item 1, Item 1A, Item 7 | Strategy, risks, investment |
+| DEF 14A | Board Bios, Exec Compensation | Governance, leadership |
 
 ### What Companies DO (External Signals)
 
-| Signal | Source | Composite Weight | Description |
-|---|---|:---:|---|
-| Technology Hiring | LinkedIn + Indeed | 30% | AI/ML job posting analysis |
-| Innovation Activity | Google Patents | 25% | CPC G06N AI patent filings |
-| Digital Presence | Tech blogs + GitHub | 25% | AI technology stack detection |
-| Leadership Signals | Company websites | 20% | Executive AI backgrounds |
-| Board Governance | DEF 14A Proxy Statements | — | Board AI expertise, tech committee presence, data officer roles |
-| SEC Item 1 | 10-K Business Section | — | AI use case mentions, production deployments, product diversity |
-| SEC Item 1A | 10-K Risk Factors | — | AI risk disclosure, cybersecurity, regulatory compliance |
-| SEC Item 7 | 10-K / 10-Q MD&A | — | AI strategy discussion, technology investment, executive priorities |
-| Culture Signals | Glassdoor Reviews (S3) | — | Innovation culture, data-driven mindset, change readiness |
-
-
-### Say Score Calculation
-
-Measures AI rhetoric density across ~90 weighted keywords in SEC filings:
-
-```
-mention_density = weighted_mentions / total_words × 1000
-say_score       = min(√(mention_density) × 95, 100)
-```
+| Signal | Source | Weight |
+|---|---|:---:|
+| Technology Hiring | LinkedIn + Indeed | 30% |
+| Innovation Activity | Google Patents | 25% |
+| Digital Presence | Tech blogs + GitHub | 25% |
+| Leadership Signals | Company websites | 20% |
 
 ---
 
@@ -668,99 +592,43 @@ say_score       = min(√(mention_density) × 95, 100)
 ### Run All Tests
 
 ```bash
+# All tests
 pytest tests/ -v
+
+# CS4 RAG pipeline tests only
+pytest tests/cs4/ -v
+
+# Specific test modules
+pytest tests/cs4/test_justify_api.py -v
+pytest tests/cs4/test_hyde_wiring.py -v
+pytest tests/cs4/test_gap_analysis.py -v
+
+# With coverage
+pytest tests/cs4/ --cov=app --cov-report=term-missing
 ```
 
-### Test Categories
+### CS4 Test Coverage
 
-```bash
-# Unit tests (no external dependencies)
-pytest tests/unit/ -v
-
-# API tests (monkeypatched services)
-pytest tests/api/ -v
-
-# Integration tests (requires Snowflake)
-pytest tests/integration/ -v -m integration
-
-# Scoring pipeline tests
-pytest tests/test_scoring_pipeline.py -v -s
-
-# Talent concentration standalone (no DB required)
-pytest tests/test_tc_standalone.py -v
-
-# Property-based tests (Hypothesis, 500 examples)
-pytest tests/test_talent_concetration.py -v
-
-# With coverage report
-pytest tests/ --cov=app --cov-report=html
-```
-
-### Property-Based Tests (Hypothesis)
-
-| Property | Description |
-|---|---|
-| test_all_dimensions_returned | EvidenceMapper always returns exactly 7 dimensions |
-| test_missing_evidence_defaults_to_50 | No evidence returns default score of 50.0 |
-| test_more_evidence_higher_confidence | More sources gives equal or higher confidence |
-| test_tc_always_bounded | Talent Concentration always in [0, 1] |
-| test_larger_teams_lower_concentration | Larger team produces lower TC score |
-| test_vr_always_bounded | V^R always in [0, 100] |
-| test_score_within_level_bounds | Rubric score always within its level's min/max range |
-| test_deterministic | Same inputs always produce identical output |
+| File | Tests | What It Covers |
+|---|---|---|
+| `test_justify_api.py` | 5 | API status codes, response schema, error handling |
+| `test_hyde_wiring.py` | 5 | HyDE LLM call fires, retrieval improves, fields populated |
+| `test_gap_analysis.py` | 8 | Gap detection accuracy, `_assess_strength()` thresholds |
+| `test_hybrid.py` | RRF + BM25 | Fusion scores, dense/sparse retrieval |
+| `test_evidence_indexing_dag.py` | 6 | DAG task logic, XCom, dimension mapping |
 
 ---
 
 ## Deployment
 
-The platform is deployed on [Render](https://render.com) using `render.yaml`.
+Deployed on [AWS EC2](http://3.238.229.221:8000)
 
-### Services
-
-| Service | Type | Description |
+| Service | Type | Description | URL |
 |---|---|---|
-| pe-orgair-api | Web (Python) | FastAPI backend |
-| pe-orgair-ui | Web (Python) | Streamlit frontend |
-| pe-orgair-redis | Redis | Cache layer |
-
-### Health Check
-
-```bash
-curl https://pe-orgair-api.onrender.com/health
-```
-
-### Rate Limits
-
-| Endpoint | Limit |
-|---|---|
-| SEC EDGAR download | 10 requests / hour |
-| ZIP file download | 10 requests / hour |
-| Local file access | 100 requests / minute |
-
----
-
-## Data Model
-
-### Assessment Status State Machine
-
-```
-DRAFT ──→ IN_PROGRESS ──→ SUBMITTED ──→ APPROVED
-                               │              │
-                               └──→ SUPERSEDED ←┘
-```
-
-### Database Tables
-
-| Table | Description |
-|---|---|
-| industries | Reference data with H^R base by sector |
-| companies | Portfolio companies with position factor |
-| assessments | AI readiness assessments per company |
-| dimension_scores | 7-dimension scores per assessment |
-| documents | SEC filing metadata |
-| document_chunks | Section-aware text chunks |
-| external_signals | CS2 + CS3 evidence signals |
-| company_signal_summaries | Materialized composite scores |
+| pe-orgair-api | Web (Python) | FastAPI backend | http://3.238.229.221:8000 |
+| pe-orgair-ui | Web (Python) | Streamlit frontend | http://3.238.229.221:8501 |
+| pe-orgair-redis | Redis | Cache layer | - |
+| pe-orgair-airflow | Airflow | DAG orchestration | http://3.238.229.221:8080 |
 
 ---
 
@@ -769,10 +637,11 @@ DRAFT ──→ IN_PROGRESS ──→ SUBMITTED ──→ APPROVED
 | Limitation | Description |
 |---|---|
 | Authentication | Not implemented — production requires JWT + RBAC |
-| NewsAPI | Disabled (HTTP 426 on free tier) |
-| Patent Collection | Synchronous Playwright browser — slow for large portfolios |
-| Rate Limits | SEC downloads: 10/hour; ZIP downloads: 10/hour |
-| SEC Data Coverage | Some companies have partial multi-year filing history |
+| BM25 `$and` filter | Sparse retriever does not support ChromaDB's `$and` syntax — only dense results contribute to RRF for dimension-filtered queries |
+| Streaming budget | `/justify/stream` bypasses `ModelRouter.complete()` — no token budget is checked |
+| ChromaDB volume | Airflow and FastAPI use separate ChromaDB instances unless a shared Docker volume is configured |
+| HyDE latency | Each `/justify` call makes an additional LLM round-trip for hypothesis generation (~1–2 s extra) |
+| min_confidence lock-in | CS2 evidence filtered below 0.5 confidence at index time cannot be retrieved without a full re-index |
 
 ---
 
@@ -780,7 +649,7 @@ DRAFT ──→ IN_PROGRESS ──→ SUBMITTED ──→ APPROVED
 
 | Tool | Usage |
 |---|---|
-| Claude (Anthropic) | Code debugging, architecture design, documentation, investment memo generation |
+| Claude (Anthropic) | Code debugging, architecture design, documentation, investment memo generation, RAG justification summaries |
 | GitHub Copilot | Code autocompletion during development |
 
 All code was reviewed, understood, and tested by team members before inclusion.
@@ -789,11 +658,27 @@ All code was reviewed, understood, and tested by team members before inclusion.
 
 ## Team Contributions
 
-| Name | Email | Contributions |
-|---|---|---|
-| Prachi Pradhan | pradhanprac@northeastern.edu | SEC EDGAR pipeline, document parser, chunking, S3 storage, Snowflake schema, Say Score analyzer, leadership signals, Redis caching, CS3 scoring engine (evidence mapper, rubric scorer, VR calculator),Board analyer composition, investment memo generator using claude anthropic, documentation |
-| Samiksh Gupta | gupta.samik@northeastern.edu | Job signal pipeline, evidence collection script, Streamlit signal analysis page, Docker setup, UI improvements, Snowflake setup, S3 setup,HR/synergy calculators, confidence CI,glassdoor reviews collection, ruberics scorer, integration service|
-| Siddharth Shukla | shukla.sid@northeastern.edu | FastAPI endpoints, Pydantic models, Redis caching, assessment state machine, health check, Streamlit company reports, tech signal pipeline, patent signal pipeline, signal scoring,HR/synergy calculators, confidence CI , talent concentration, ruberic scorer,integration service, Airflow implementation for sec edgar pipeline|
+### CS4 Task Ownership
+
+| Topic | Siddharth Shukla | Samiksha Gupta | Prachi Pradhan |
+|---|---|---|---|
+| API Client (httpx) | CS1 client | CS3 client | CS2 client |
+| Dimension Mapping | Weights dict | Primary dimension | Source mapping |
+| LiteLLM Router | Budget tracker | Core router | Fallback logic |
+| Vector Search | BM25 sparse | RRF + HyDE | Dense embeddings |
+| Justification | Gap analysis | Evidence match (`_match_to_rubric`) | LLM orchestration |
+| IC Workflow | Strengths & risks | Streamlit UI | IC orchestrator + Analyst notes collector |
+| APIs & DevOps | Justify API | Airflow + Docker | Search API |
+
+### Contact
+
+| Name | Email |
+|---|---|
+| Prachi Pradhan | pradhanprac@northeastern.edu |
+| Samiksha Gupta | gupta.samik@northeastern.edu |
+| Siddharth Shukla | shukla.sid@northeastern.edu |
+
+---
 
 ---
 
@@ -801,14 +686,13 @@ All code was reviewed, understood, and tested by team members before inclusion.
 
 | Resource | Link |
 |---|---|
+| ChromaDB | https://docs.trychroma.com |
+| LiteLLM Router | https://docs.litellm.ai/docs/routing |
+| RRF Paper (Cormack et al., 2009) | https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf |
+| HyDE Paper (Gao et al., 2023) | https://arxiv.org/abs/2212.10496 |
+| rank-bm25 | https://github.com/dorianbrown/rank_bm25 |
+| SentenceTransformers all-MiniLM-L6-v2 | https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2 |
+| Apache Airflow | https://airflow.apache.org/docs |
 | FastAPI | https://fastapi.tiangolo.com |
 | Pydantic v2 | https://docs.pydantic.dev |
-| Snowflake Python Connector | https://docs.snowflake.com/en/developer-guide/python-connector |
-| Redis-py | https://redis-py.readthedocs.io |
-| sec-edgar-downloader | https://sec-edgar-downloader.readthedocs.io |
-| JobSpy | https://github.com/Bumsly/JobSpy |
-| Hypothesis | https://hypothesis.readthedocs.io |
 | Anthropic API | https://docs.anthropic.com |
-
----
-
