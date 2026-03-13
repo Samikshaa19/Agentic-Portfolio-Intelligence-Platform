@@ -30,7 +30,6 @@ st.set_page_config(
 api = APIClient()
 
 # ── Shared constants ──────────────────────────────────────────────────────────
-# Question templates - {company} will be replaced with selected company name
 SAMPLE_QUESTION_TEMPLATES = [
     "What are the main AI governance risks for {company}?",
     "How strong is {company}'s ML talent pipeline?",
@@ -102,8 +101,8 @@ def _render_result(r: dict, show_dimension: bool = True) -> None:
     st.markdown("")
 
 # ── Header ────────────────────────────────────────────────────────────────────
-st.title("🔍 Investment Search")
-st.caption("Hybrid evidence search (Dense + BM25 RRF) across all indexed CS2 evidence chunks.")
+st.title("Investment Search")
+st.caption("Search investment evidence across portfolio companies")
 
 # ── Shared company selector ───────────────────────────────────────────────────
 with st.container():
@@ -131,7 +130,7 @@ with st.container():
         if selected_ticker and selected_company_id:
             st.info(f"**{companies[selected_ticker]['name']}** · ID: `{selected_company_id[:8]}…`", icon="🏢")
         else:
-            st.warning("Select a company to enable search.", icon="👆")
+            st.warning("Select a company to enable search.")
 
 st.divider()
 
@@ -151,7 +150,7 @@ with tab1:
     st.subheader("Investment Q&A")
     st.caption("Ask natural-language questions about company AI readiness scores.")
 
-    # Sample question chips with dynamic company names
+    # Sample question chips
     if selected_ticker and selected_ticker in companies:
         company_name = companies[selected_ticker]["name"]
         sample_questions = [q.format(company=company_name) for q in SAMPLE_QUESTION_TEMPLATES]
@@ -171,7 +170,7 @@ with tab1:
     # Query input
     query = st.text_input(
         "Your question",
-        placeholder="e.g. Why did TechCorp score 72 on Data Infrastructure?",
+        placeholder="e.g. Why did company score 72 on Data Infrastructure?",
         label_visibility="collapsed",
         key="tab1_query",
     )
@@ -185,7 +184,7 @@ with tab1:
         )
         dimension_param = "" if dim_filter == "All Dimensions" else dim_filter
     with col_topk:
-        top_k = st.number_input("Results", min_value=1, max_value=50, value=10)
+        top_k = st.number_input("Results", min_value=1, max_value=10, value=2)
     with col_btn:
         st.markdown("<div style='padding-top:28px'/>", unsafe_allow_html=True)
         ask = st.button("Ask ▶", type="primary", use_container_width=True, disabled=not query)
@@ -225,15 +224,17 @@ with tab2:
 
     col_q, col_k, col_btn2 = st.columns([4, 1, 1])
     with col_q:
+        st.markdown('<p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 4px;">Query</p>', unsafe_allow_html=True)
         ic_query = st.text_input(
-            "IC query",
+            "ic_query",
             placeholder="e.g. AI strategy and readiness for investment",
             label_visibility="collapsed",
         )
     with col_k:
-        ic_top_k = st.number_input("Per dim", min_value=1, max_value=20, value=5)
+        st.markdown('<p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 4px;">Per dimension</p>', unsafe_allow_html=True)
+        ic_top_k = st.number_input("ic_top_k", min_value=1, max_value=10, value=2, label_visibility="collapsed")
     with col_btn2:
-        st.markdown("<div style='padding-top:28px'/>", unsafe_allow_html=True)
+        st.markdown('<p style="font-size:12px;color:transparent;margin:0 0 4px;">.</p>', unsafe_allow_html=True)
         prep = st.button(
             "Prepare ▶",
             type="primary",
@@ -242,7 +243,7 @@ with tab2:
         )
 
     if not selected_company_id:
-        st.warning("Select a company above to run IC Meeting Prep.", icon="👆")
+        st.warning("Select a company above to run IC Meeting Prep.")
 
     ic_cache = f"ic_{selected_company_id}_{ic_query}_{ic_top_k}"
     if prep and ic_query and selected_company_id:
@@ -312,6 +313,7 @@ with tab3:
             key="deep_dim",
         )
     with col_q3:
+        st.markdown('<p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 4px;">Query</p>', unsafe_allow_html=True)
         deep_query = st.text_input(
             "Query",
             placeholder=f"e.g. What evidence supports the {DIM_KEY_TO_LABEL.get(deep_dim, '')} score?",
@@ -319,9 +321,10 @@ with tab3:
             key="deep_query",
         )
     with col_k3:
-        deep_k = st.number_input("Results", min_value=1, max_value=50, value=15, key="deep_k")
+        st.markdown('<p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 4px;">Results</p>', unsafe_allow_html=True)
+        deep_k = st.number_input("deep_k", min_value=1, max_value=50, value=15, label_visibility="collapsed", key="deep_k")
     with col_btn3:
-        st.markdown("<div style='padding-top:28px'/>", unsafe_allow_html=True)
+        st.markdown('<p style="font-size:12px;color:transparent;margin:0 0 4px;">.</p>', unsafe_allow_html=True)
         dive = st.button("Search ▶", type="primary", use_container_width=True, disabled=not deep_query)
 
     deep_cache = f"deep_{selected_company_id}_{deep_dim}_{deep_query}_{deep_k}"
