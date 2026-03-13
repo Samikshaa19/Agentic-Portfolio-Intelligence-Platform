@@ -135,17 +135,30 @@ class ICOrchestrator:
                 justifications[dim_name] = justification
 
             except Exception as exc:
-                self.logger.warning(
+                import traceback as _tb
+                self.logger.error(
                     "justification_failed",
                     ticker=ticker,
                     dimension=dim_name,
                     error=str(exc),
+                    traceback=_tb.format_exc(),
                 )
+                # Still include the dimension with CS3 score data so the
+                # response is not empty — LLM-generated fields will be blank
+                fallback = ScoreJustification(
+                    company_id=company.company_id,
+                    dimension=dim_name,
+                )
+                fallback.score      = float(dim_score.score)
+                fallback.level      = int(dim_score.level) if dim_score.level else 0
+                fallback.level_name = dim_score.level.name_label if dim_score.level else ""
+                fallback.summary    = f"[Justification unavailable: {exc}]"
+                justifications[dim_name] = fallback
 
         self.logger.info("justifications_complete", ticker=ticker,
                          count=len(justifications))
 
-        # Step 4: Strengths and risks (Member A)
+        # Step 4: Strengths and risks 
         strengths = _identify_strengths(assessment, justifications)
         risks     = _assess_risks(assessment, justifications)
 

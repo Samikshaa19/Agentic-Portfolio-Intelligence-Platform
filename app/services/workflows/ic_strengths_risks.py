@@ -1,6 +1,6 @@
 """
 app/services/workflows/ic_strengths_risks.py
-Member A — IC Workflow: Strengths & Risks
+IC Workflow: Strengths & Risks
 
 Two functions called by C's ICPrepWorkflow.prepare_meeting():
     _identify_strengths() → top 3 dimensions where company is strong

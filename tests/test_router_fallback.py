@@ -1,5 +1,5 @@
 """
-Unit tests for Member C fallback logic in router.py.
+
 Tests fallbacks list in MODEL_ROUTING and fallback loop in complete().
 Uses mocking — no real API calls made.
 Run: python test_router_fallback.py

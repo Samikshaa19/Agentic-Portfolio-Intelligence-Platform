@@ -1,6 +1,6 @@
 """
 services/generation/generator.py
-Member B — Evidence Matcher
+Evidence Matcher
 
 Adds:
   - CitedEvidence     : dataclass holding one matched evidence item
@@ -43,9 +43,7 @@ class ScoreJustification:
     Full justification result for one dimension score.
     Populated progressively by Members A, B, and C.
 
-    Member B fills : cited_evidence
-    Member A fills : gaps, evidence_strength
-    Member C fills : summary, score, level, level_name
+  
     """
     company_id: str
     dimension: str
@@ -59,7 +57,7 @@ class ScoreJustification:
 
 
 # ─────────────────────────────────────────────
-# MEMBER B — Evidence Matcher
+# EVIDENCE MATCHING FUNCTION
 # ─────────────────────────────────────────────
 
 def _match_to_rubric(

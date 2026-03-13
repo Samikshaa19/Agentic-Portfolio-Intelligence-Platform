@@ -1,13 +1,10 @@
 """
-CS4 Task 8.0b: Justification Coordinator (Member C)
+Justification Coordinator 
 File: app/services/justification/generate_justification.py
 
 Wires all three members' justification parts together:
-    Member B — _match_to_rubric()         fills cited_evidence
-    Member A — gaps + evidence_strength   passed in as arguments
-    Member C — orchestrate_justification() fills summary, score, level, level_name
-
-HyDE wiring (Member B):
+   
+HyDE wiring :
     retriever is now Union[HybridRetriever, HyDERetriever].
     HyDERetriever.retrieve() accepts the same signature as HybridRetriever.retrieve()
     but enriches the query with a hypothetical document before searching.
@@ -16,6 +13,7 @@ HyDE wiring (Member B):
 
 from __future__ import annotations
 
+import re
 from typing import List, Optional, Union
 import structlog
 
@@ -46,12 +44,12 @@ async def generate_justification(
     """
     Full justification pipeline for one dimension score.
 
-    Member C coordinates:
+    coordinates:
         1. Hybrid retrieval of relevant evidence chunks
            (HyDERetriever generates a hypothesis first if passed in)
-        2. Member B's evidence matching (_match_to_rubric)
-        3. Member A's gaps and evidence_strength (passed in)
-        4. Member C's LLM orchestration (orchestrate_justification)
+        2. evidence matching (_match_to_rubric)
+        3. gaps and evidence_strength (passed in)
+        4. LLM orchestration (orchestrate_justification)
 
     Args:
         company_id:        Company ticker e.g. "JPM"
@@ -62,8 +60,8 @@ async def generate_justification(
         rubric_criteria:   Text description of what this level means
         rubric_keywords:   Keywords from CS3 rubric for this level
         retriever:         HybridRetriever or HyDERetriever (shared across calls)
-        gaps:              Gap strings from Member A (optional — defaults to [])
-        evidence_strength: "strong" | "moderate" | "weak" from Member A
+        gaps:              Gap strings from (optional — defaults to [])
+        evidence_strength: "strong" | "moderate" | "weak" from 
         top_k:             How many docs to retrieve before matching
 
     Returns:
@@ -94,10 +92,17 @@ async def generate_justification(
 
     # Step 2 — Retrieve relevant evidence using hybrid search
     # Uses both dense (ChromaDB) + sparse (BM25) + RRF fusion
+    # Documents are indexed with company_id=UUID and ticker=TICKER.
+    # Detect which format the caller passed so the filter hits the right field.
+    _UUID_RE = re.compile(
+        r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        re.IGNORECASE,
+    )
+    company_field = "company_id" if _UUID_RE.match(company_id) else "ticker"
     filter_metadata = {
         "$and": [
-            {"company_id": {"$eq": company_id}},
-            {"dimension":  {"$eq": dimension}},
+            {company_field: {"$eq": company_id}},
+            {"dimension":   {"$eq": dimension}},
         ]
     }
 
@@ -127,18 +132,18 @@ async def generate_justification(
         docs_retrieved=len(retrieved_docs),
     )
 
-    # Step 3 — Member B: match retrieved docs to rubric keywords
+    # Step 3 —  match retrieved docs to rubric keywords
     cited_evidence = _match_to_rubric(
         retrieved_docs=retrieved_docs,
         rubric_keywords=rubric_keywords,
     )
 
-    # Step 3b — Member A: compute gaps and evidence strength from retrieved data
+    # Step 3b — compute gaps and evidence strength from retrieved data
     if not gaps:
         gaps = await _identify_gaps(company_id, dimension, level, retrieved_docs)
     evidence_strength = _assess_strength(cited_evidence)
 
-    # Step 4 — Build ScoreJustification and populate Member A + B fields
+    # Step 4 — Build ScoreJustification and populate 
     justification = ScoreJustification(
         company_id=company_id,
         dimension=dimension,
@@ -147,7 +152,7 @@ async def generate_justification(
     justification.gaps              = gaps
     justification.evidence_strength = evidence_strength
 
-    # Step 5 — Member C: call LLM to generate summary and fill remaining fields
+    # Step 5 —  call LLM to generate summary and fill remaining fields
     justification = await orchestrate_justification(
         justification=justification,
         score=score,

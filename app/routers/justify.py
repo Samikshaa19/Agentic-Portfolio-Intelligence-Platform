@@ -1,6 +1,6 @@
 """
 app/routers/justify.py
-Member A — Justify API
+Justify API
 
 POST /api/v1/justify
     Takes company_id + dimension, runs the full justification pipeline,
