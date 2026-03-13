@@ -6,8 +6,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from streamlit_ui.utils.api_client import APIClient
+from streamlit_ui.utils.theme import apply_page_theme, page_header
 
-st.set_page_config(page_title="V^R Calculator", page_icon="📊", layout="wide")
+st.set_page_config(page_title="V^R Calculator", layout="wide")
+
+apply_page_theme()
 
 api = APIClient()
 
@@ -99,7 +102,7 @@ def _get_weights_for_sector(sector: str) -> dict:
 with st.sidebar:
     st.header("📊 V^R Calculator")
     st.caption("Venture Readiness scoring using real API data.")
-    st.divider()
+    
     try:
         health = api.health_check()
         if health.get("status") in ("healthy", "degraded"):
@@ -108,7 +111,7 @@ with st.sidebar:
             st.error("API Offline")
     except Exception:
         st.error("API Offline")
-    st.divider()
+    
     if st.button("Refresh Data", use_container_width=True):
         for k in list(st.session_state.keys()):
             if k.startswith("vr_"):
@@ -117,9 +120,8 @@ with st.sidebar:
 
 # ── Header ────────────────────────────────────────────────────────────────────
 
-st.title("📊 V^R Venture Readiness Calculator")
-st.caption("Calculate V^R scores from real dimension data (Path A + Path B) via the scoring API")
-st.divider()
+page_header("V^R Venture Readiness Calculator", "Calculate V^R scores from real dimension data (Path A + Path B) via the scoring API")
+
 
 # ── Formula Reference ─────────────────────────────────────────────────────────
 
@@ -165,7 +167,7 @@ with st.expander("📐 Formula Reference", expanded=False):
 - Protects against over-reliance on a few key people
         """)
 
-st.divider()
+
 
 # ── Load companies + industries ───────────────────────────────────────────────
 
@@ -278,7 +280,7 @@ if "vr_vr_result" not in st.session_state:
 dim_result = st.session_state["vr_dim_result"]
 vr_result = st.session_state["vr_vr_result"]
 
-st.divider()
+
 
 # =============================================================================
 # 1. Company Info Card
@@ -296,7 +298,8 @@ ic2.metric("Sector", sector)
 #   ic3.metric("Industry", ind_name)
 #ic4.metric("Signals / Method", f"{signal_count} / {scoring_method}")
 
-st.divider()
+
+
 
 # =============================================================================
 # 2. Dimension Scores Table

@@ -28,7 +28,7 @@ log = logging.getLogger(__name__)
 # ── Config — read from Airflow env vars or fall back to defaults ──────────────
 CS2_API_BASE   = os.getenv("CS2_API_BASE",   "http://pe_orgair_api:8000/api/v1")
 CS4_CHROMA_DIR = os.getenv("CS4_CHROMA_DIR", "./chroma_db")
-BATCH_SIZE     = int(os.getenv("INDEX_BATCH_SIZE", "100"))
+BATCH_SIZE     = int(os.getenv("INDEX_BATCH_SIZE", "50"))
 
 # ── Default DAG args ──────────────────────────────────────────────────────────
 DEFAULT_ARGS: Dict[str, Any] = {
@@ -61,8 +61,8 @@ def fetch_evidence(**context) -> None:
     # Step 1 — get all companies
     resp = requests.get(
         f"{CS2_API_BASE}/companies",
-        params={"page": 1, "page_size": 100},
-        timeout=30,
+        params={"page": 1, "page_size": 50},
+        timeout=120,
     )
     resp.raise_for_status()
     companies = resp.json().get("items", [])
@@ -79,7 +79,7 @@ def fetch_evidence(**context) -> None:
                 r = requests.get(
                     f"{CS2_API_BASE}/signals/companies/{company_id}",
                     params={"page": page, "page_size": BATCH_SIZE},
-                    timeout=30,
+                    timeout=120,
                 )
                 r.raise_for_status()
                 data  = r.json()

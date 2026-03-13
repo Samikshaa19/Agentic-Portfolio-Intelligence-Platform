@@ -8,14 +8,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from streamlit_ui.utils.api_client import APIClient
+from streamlit_ui.utils.theme import apply_page_theme, page_header
 
-st.set_page_config(page_title="Collection Dashboard", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Collection Dashboard", layout="wide")
+
+apply_page_theme()
 
 # Initialize API client
 api = APIClient()
 
-st.title("Evidence Collection Dashboard")
-st.caption("Run signal collection pipelines for target companies")
+page_header("Evidence Collection Dashboard", "Run signal collection pipelines for target companies")
 
 # Target companies configuration
 TARGET_COMPANIES = {
@@ -34,7 +36,7 @@ TARGET_COMPANIES = {
     "GE":   {"name": "General Electric Co",  "sector": "Manufacturing",  "assignee": "General Electric Company"},
 }
 
-st.divider()
+
 
 # Collection controls
 st.subheader("Collection Settings")
@@ -71,7 +73,7 @@ with col2:
         else:
             st.error("Please select at least one company")
 
-st.divider()
+
 
 st.subheader("Signal Categories Collected")
 
@@ -161,7 +163,7 @@ if st.session_state.get("collection_running"):
             st.caption(f"📊 {ticker}: Loading from database...")
         
         try:
-            # ✅ Use existing GET endpoint: /signals/companies/{id}/summary
+            #  Use existing GET endpoint: /signals/companies/{id}/summary
             summary = api.get_signal_summary(company_id)
             
             if summary and summary.get('signal_count', 0) > 0:
@@ -177,7 +179,7 @@ if st.session_state.get("collection_running"):
                 results['last_updated'] = summary.get('last_updated')
                 
                 st.session_state.collection_logs.append(
-                    f"[{datetime.now().strftime('%H:%M:%S')}] ✅ {ticker} - Loaded: "
+                    f"[{datetime.now().strftime('%H:%M:%S')}]  {ticker} - Loaded: "
                     f"Composite {summary.get('composite_score', 0):.1f}/100 "
                     f"({summary.get('signal_count', 0)} signals in DB)"
                 )
@@ -223,7 +225,6 @@ if st.session_state.get("collection_running"):
     progress_bar.progress(100)
     status_text.empty()
     
-    st.divider()
     
     # Results table
     st.subheader(" Collection Results")
@@ -264,7 +265,7 @@ if st.session_state.get("collection_running"):
     st.dataframe(styled_df, use_container_width=True, hide_index=True)
     
     # Summary statistics
-    st.divider()
+   
     st.subheader("Collection Summary")
     
     col1, col2, col3, col4 = st.columns(4)

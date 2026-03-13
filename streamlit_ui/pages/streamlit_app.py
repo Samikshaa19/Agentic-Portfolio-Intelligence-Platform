@@ -8,9 +8,15 @@ from typing import Any, Dict, List, Optional
 
 import requests
 import streamlit as st
+import sys
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+from streamlit_ui.utils.theme import apply_page_theme, page_header
 
-st.set_page_config(page_title="SEC Documents", page_icon="📄", layout="centered")
+st.set_page_config(page_title="SEC Documents", layout="centered")
+
+apply_page_theme()
 
 DEFAULT_API_BASE = os.getenv("API_BASE_URL", "http://127.0.0.1:8000/api/v1")
 
@@ -80,12 +86,11 @@ def get_task_instances(run_id: str) -> list:
 
 # ── UI ────────────────────────────────────────────────────────────────────────
 
-st.title("SEC EDGAR Evidence Collector")
-st.caption("Download SEC filings and store them via the FastAPI backend (Case Study 2)")
+page_header("SEC EDGAR Evidence Collector", "Download SEC filings and store them via the FastAPI backend (Case Study 2)")
 
 api_base = st.text_input("API Base URL", DEFAULT_API_BASE)
 
-st.divider()
+
 
 company_id = st.text_input(
     "Company UUID",
@@ -123,7 +128,7 @@ limit = st.number_input(
     step=1
 )
 
-st.divider()
+
 
 include_pdf = st.checkbox(
     "Include PDF versions (slower, may take several minutes for large filings)",

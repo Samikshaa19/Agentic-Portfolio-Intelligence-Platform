@@ -16,16 +16,18 @@ load_dotenv()
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from streamlit_ui.utils.api_client import APIClient
+from streamlit_ui.utils.theme import apply_page_theme, page_header
 
-st.set_page_config(page_title="Analyst Notes | Org-AI-R", page_icon="📝", layout="wide")
+st.set_page_config(page_title="Analyst Notes | Org-AI-R", layout="wide")
+
+apply_page_theme()
 
 api = APIClient()
 
-st.title("Analyst Notes Submission")
-st.caption("Submit due diligence findings, interview transcripts, and data room summaries")
+page_header("Analyst Notes Submission", "Submit due diligence findings, interview transcripts, and data room summaries")
 
 # ── Evidence Indexing Pipeline ────────────────────────────────────────────────
-st.divider()
+
 st.subheader("Evidence Indexing Pipeline")
 st.caption("Fetch latest CS2 signals and index into ChromaDB for RAG search.")
 

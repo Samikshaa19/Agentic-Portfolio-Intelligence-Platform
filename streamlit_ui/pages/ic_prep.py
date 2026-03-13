@@ -13,8 +13,11 @@ from streamlit_ui.utils.shared import (
     DIM_KEYS, DIM_KEY_TO_LABEL,
     get_level, level_badge,
 )
+from streamlit_ui.utils.theme import apply_page_theme, page_header
 
-st.set_page_config(page_title="IC Prep | Org-AI-R", page_icon="📋", layout="wide")
+st.set_page_config(page_title="IC Prep | Org-AI-R", layout="wide")
+
+apply_page_theme()
 
 api = APIClient()
 
@@ -28,8 +31,7 @@ def score_color(score: float) -> str:
     return lvl.color
 
 
-st.title("IC Meeting Prep")
-st.caption("Full Investment Committee package — justification across all 7 AI-readiness dimensions.")
+page_header("IC Meeting Prep", "Full Investment Committee package — justification across all 7 AI-readiness dimensions.")
 
 # ── Compact input card ────────────────────────────────────────────────────────
 st.markdown(
@@ -127,7 +129,8 @@ def get_scores(t):
 org_air = get_scores(ticker)
 
 # ── Headline ──────────────────────────────────────────────────────────────────
-st.divider()
+
+
 rec        = pkg.get("recommendation", "—")
 rec_icon   = REC_ICON.get(rec, "⚪")
 org_score  = pkg.get("overall_score", pkg.get("org_air_score", 0))
@@ -157,12 +160,12 @@ if ci_lo and ci_hi:
 # ── Executive Summary ─────────────────────────────────────────────────────────
 exec_summary = pkg.get("executive_summary", "")
 if exec_summary:
-    st.divider()
+    
     st.subheader("Executive Summary")
     st.markdown(exec_summary)
 
 # ── Strengths / Risks ─────────────────────────────────────────────────────────
-st.divider()
+
 strengths = pkg.get("strengths", pkg.get("key_strengths", []))
 risks     = pkg.get("risks",     pkg.get("key_risks",     []))
 
@@ -185,7 +188,7 @@ with col_r:
 # ── Dimension score overview bar chart ───────────────────────────────────────
 dimensions = pkg.get("dimensions", [])
 if dimensions:
-    st.divider()
+    
     st.subheader("Dimension Overview")
 
     if isinstance(dimensions, dict):
@@ -222,7 +225,8 @@ if dimensions:
             )
 
     # ── Per-dimension deep dives ──────────────────────────────────────────────
-    st.divider()
+    
+    
     st.subheader(" Dimension Deep-Dives")
 
     for dim in dim_items:

@@ -8,16 +8,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from streamlit_ui.utils.api_client import APIClient
+from streamlit_ui.utils.theme import apply_page_theme, page_header
 
-st.set_page_config(page_title="Signal Analysis", page_icon="🔍", layout="wide")
+st.set_page_config(page_title="Signal Analysis", layout="wide")
+
+apply_page_theme()
 
 # Initialize API client
 api = APIClient()
 
-st.title("Signal Analysis")
-st.caption("Analyze AI readiness signals across portfolio companies")
+page_header("Signal Analysis", "Analyze AI readiness signals across portfolio companies")
 
-st.divider()
+
 
 # Fetch all companies with signals
 @st.cache_data(ttl=300)
@@ -124,4 +126,4 @@ fig.update_layout(yaxis={'categoryorder':'total ascending'})
 fig.update_traces(texttemplate='%{text:.1f}', textposition='outside')
 st.plotly_chart(fig, use_container_width=True)
 
-st.divider()
+

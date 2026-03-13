@@ -20,12 +20,15 @@ from streamlit_ui.utils.shared import (
     DIMENSIONS, DIM_KEYS, DIM_KEY_TO_LABEL,
     confidence_chip,
 )
+from streamlit_ui.utils.theme import apply_page_theme, page_header
 
 st.set_page_config(
     page_title="Investment Search | Org-AI-R",
-    page_icon="🔍",
     layout="wide",
 )
+
+# Apply theme
+apply_page_theme()
 
 api = APIClient()
 
@@ -101,8 +104,7 @@ def _render_result(r: dict, show_dimension: bool = True) -> None:
     st.markdown("")
 
 # ── Header ────────────────────────────────────────────────────────────────────
-st.title("Investment Search")
-st.caption("Search investment evidence across portfolio companies")
+page_header("Investment Search", "Search investment evidence across portfolio companies")
 
 # ── Shared company selector ───────────────────────────────────────────────────
 with st.container():
@@ -132,7 +134,7 @@ with st.container():
         else:
             st.warning("Select a company to enable search.")
 
-st.divider()
+
 
 # ── Tabs ──────────────────────────────────────────────────────────────────────
 tab1, tab2, tab3 = st.tabs([
@@ -205,8 +207,8 @@ with tab1:
     if cache_key in st.session_state:
         results = st.session_state[cache_key]
         st.markdown(f"**{len(results)} result(s)** for: *{query}*")
-        st.divider()
-
+        
+        
         if not results:
             st.info("No evidence found. Try a broader query or remove the dimension filter.")
         else:
