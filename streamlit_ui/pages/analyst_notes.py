@@ -291,7 +291,7 @@ with tab4:
             help=""
         )
         
-        submitted = st.form_submit_button("👔 Submit Notes", type="primary")
+        submitted = st.form_submit_button("Submit Notes", type="primary")
         
         if submitted:
             if not all([meeting_title, dimensions, notes]):
@@ -339,7 +339,7 @@ if st.button("Load Notes for This Company"):
                 
                 for note in notes_data["notes"]:
                     source_icon = {
-                        "interview_transcript": "🎤",
+                        "interview_transcript": "",
                         "dd_finding": "",
                         "data_room_summary": "",
                         "management_meeting": ""
