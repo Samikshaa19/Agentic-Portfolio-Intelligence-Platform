@@ -1,8 +1,3 @@
-# docker-compose-airflow.yml
-# Apache Airflow Setup for SEC EDGAR Pipeline + CS4 Evidence Indexing
-
-version: '3.8'
-
 x-airflow-common:
   &airflow-common
   build:
@@ -41,7 +36,7 @@ x-airflow-common:
     - ../:/opt/airflow/project
     - /tmp/airflow:/tmp/airflow
     # ── CHANGE 2: Mount ChromaDB so data persists across container restarts ──
-    - chroma-db-volume:/opt/airflow/chroma_db
+    - ../chroma_data:/opt/airflow/chroma_db
 
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on:
@@ -107,14 +102,11 @@ services:
       - -c
       - |
         pip install --no-deps \
-          chromadb \
+          "chromadb==1.5.2" \
           sentence-transformers \
           rank-bm25 \
           structlog
         echo "CS4 dependencies installed"
-    restart: "no"
-    depends_on:
-      <<: *airflow-common-depends-on
 
   airflow-init:
     <<: *airflow-common
@@ -149,5 +141,5 @@ services:
 
 volumes:
   postgres-db-volume:
-  # ── CHANGE 3: Named volume for ChromaDB so evidence survives restarts ──────
-  chroma-db-volume:
+  # ── CHANGE 3: Named volume for ChromaDB (DISABLED - using bind mount instead) ──────
+  # chroma-db-volume:

@@ -1,3 +1,4 @@
+import os
 from urllib import response
 
 from fastapi import params
@@ -6,8 +7,6 @@ import requests
 from typing import Dict, Any, Optional, List
 import streamlit as st
 from datetime import datetime
-
-from app.models import dimension
 
 from app.models import dimension
 
@@ -585,3 +584,36 @@ class APIClient:
             timeout=120
         )
         return self._handle_response(response)
+    
+    def trigger_dag(self, dag_id: str) -> Dict[str, Any]:
+        """POST to Airflow API to trigger a DAG run."""
+        airflow_base = os.getenv("AIRFLOW_API_BASE", "http://localhost:8080/api/v1")
+        airflow_user = os.getenv("AIRFLOW_USERNAME", "admin")
+        airflow_pass = os.getenv("AIRFLOW_PASSWORD", "admin123")
+        try:
+            resp = requests.post(
+                f"{airflow_base}/dags/{dag_id}/dagRuns",
+                json={"conf": {}},
+                auth=(airflow_user, airflow_pass),
+                timeout=10,
+            )
+            return self._handle_response(resp)
+        except Exception as e:
+            return {"error": str(e)}
+
+    def get_dag_status(self, dag_id: str) -> Dict[str, Any]:
+        """GET latest DAG run status from Airflow."""
+        airflow_base = os.getenv("AIRFLOW_API_BASE", "http://localhost:8080/api/v1")
+        airflow_user = os.getenv("AIRFLOW_USERNAME", "admin")
+        airflow_pass = os.getenv("AIRFLOW_PASSWORD", "admin123")
+        try:
+            resp = requests.get(
+                f"{airflow_base}/dags/{dag_id}/dagRuns?limit=1&order_by=-start_date",
+                auth=(airflow_user, airflow_pass),
+                timeout=10,
+            )
+            data = self._handle_response(resp)
+            runs = data.get("dag_runs", [])
+            return runs[0] if runs else {}
+        except Exception as e:
+            return {"error": str(e)}
