@@ -1,6 +1,6 @@
 """
 app/services/justification/gap_analysis.py
-Member A — Gap Analysis
+Gap Analysis
 
 Two functions called by C's generate_justification():
     _identify_gaps()   → what's missing for the next scoring level

@@ -84,7 +84,7 @@ def hyde_retriever(hybrid_retriever, mock_router):
     return HyDERetriever(base_retriever=hybrid_retriever, router=mock_router)
 
 
-# ── Helper: mock out Member A and C dependencies ─────────────────────────────
+
 # generate_justification() calls _identify_gaps, _assess_strength,
 # and orchestrate_justification — mock them so this test only focuses on HyDE.
 

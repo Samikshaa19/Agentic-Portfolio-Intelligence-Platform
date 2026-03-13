@@ -158,7 +158,7 @@ class ICOrchestrator:
         self.logger.info("justifications_complete", ticker=ticker,
                          count=len(justifications))
 
-        # Step 4: Strengths and risks (Member A)
+        # Step 4: Strengths and risks 
         strengths = _identify_strengths(assessment, justifications)
         risks     = _assess_risks(assessment, justifications)
 

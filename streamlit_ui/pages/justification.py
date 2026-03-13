@@ -201,7 +201,6 @@ st.divider()
 col_score, col_gap = st.columns([1, 2])
 with col_score:
     st.metric(label=DIM_KEY_TO_LABEL.get(j.get("dimension", dimension), dimension), value=score)
-    st.markdown(level_badge(score), unsafe_allow_html=True)
     st.progress(int(score) / 100)
 with col_gap:
     st.markdown("**Gap to Next Level**")
@@ -216,10 +215,7 @@ with col_gap:
 if j.get("evidence_strength"):
     st.info(f"**Evidence Strength:** {j['evidence_strength']}")
 
-# ── LLM summary ───────────────────────────────────────────────────────────────
-st.divider()
-st.subheader("LLM-Generated Summary")
-st.markdown(j.get("summary", ""))
+
 
 # ── Rubric match ──────────────────────────────────────────────────────────────
 rubric = j.get("rubric_match")

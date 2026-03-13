@@ -101,7 +101,7 @@ async def run_tests() -> None:
 
 
     print("\n" + "-" * 70)
-    print("Test 2: Member B fields — cited_evidence populated")
+    print("Test 2: fields — cited_evidence populated")
     print("-" * 70)
 
     with patch(
@@ -132,7 +132,7 @@ async def run_tests() -> None:
 
 
     print("\n" + "-" * 70)
-    print("Test 3: Member A fields — gaps preserved, evidence_strength computed")
+    print("Test 3: fields — gaps preserved, evidence_strength computed")
     print("-" * 70)
 
     with patch(
@@ -161,7 +161,7 @@ async def run_tests() -> None:
 
 
     print("\n" + "-" * 70)
-    print("Test 4: Member C fields — summary, score, level, level_name filled")
+    print("Test 4: fields — summary, score, level, level_name filled")
     print("-" * 70)
 
     with patch(
@@ -189,7 +189,7 @@ async def run_tests() -> None:
 
 
     print("\n" + "-" * 70)
-    print("Test 5: gaps computed by Member A when not provided")
+    print("Test 5: gaps computed by when not provided")
     print("-" * 70)
 
     with patch(

@@ -1,4 +1,4 @@
-"""Member C CS4 End-to-End Test Suite"""
+"""CS4 End-to-End Test Suite"""
 import asyncio
 import httpx
 from app.services.retrieval.hybrid import HybridRetriever
@@ -154,7 +154,7 @@ async def main():
 
     # Summary
     if passed == 10:
-        print("\n=== MEMBER C SYSTEM FLOW ===")
+        print("\n=== SYSTEM FLOW ===")
         print("1. Search API retrieves relevant evidence chunks from ChromaDB by dimension")
         print("2. HybridRetriever combines semantic and keyword search for best matches")
         print("3. DimensionMapper translates external signals into 7 AI readiness dimensions")

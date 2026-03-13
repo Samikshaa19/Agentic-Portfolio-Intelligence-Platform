@@ -1,6 +1,6 @@
 """
 airflow/dags/evidence_indexing_dag.py
-Member B — Automated Evidence Indexing DAG
+Automated Evidence Indexing DAG
 
 Nightly pipeline (2 AM) that:
   Task 1: fetch_evidence  → GET /api/v1/signals?indexed=false from CS2
