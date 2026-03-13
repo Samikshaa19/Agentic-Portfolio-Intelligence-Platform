@@ -409,35 +409,126 @@ class APIClient:
         )
         return self._handle_response(response)
 
-    def search_evidence(
+    # ══════════════════════════════════════════════════════════════════════════
+    # ANALYST NOTES METHODS
+    # ══════════════════════════════════════════════════════════════════════════
+
+    def submit_interview_note(
         self,
-        query: str,
-        company_id: str = "",
-        dimension: str = "",
-        top_k: int = 10,
-    ) -> Dict[str, Any]:
-        """GET /api/v1/search — real endpoint, live now."""
-        params: Dict[str, Any] = {"query": query}
-        if company_id:     params["company_id"]     = company_id
-        if dimension:      params["dimension"]       = dimension
-        if top_k:          params["top_k"]           = top_k
-        response = requests.get(
-            f"{self.base_url}/search",   # ← correct path, no /rag/ prefix
-            params=params,
-            timeout=30,
+        company_id: str,
+        ticker: str,
+        interviewee: str,
+        interviewee_title: str,
+        transcript: str,
+        dimensions_discussed: list,
+        assessor: str
+    ):
+        """Submit interview transcript."""
+        response = requests.post(
+            f"{self.base_url}/analyst-notes/interview",
+            json={
+                "company_id": company_id,
+                "ticker": ticker,
+                "interviewee": interviewee,
+                "interviewee_title": interviewee_title,
+                "transcript": transcript,
+                "dimensions_discussed": dimensions_discussed,
+                "assessor": assessor
+            },
+            timeout=30
         )
         return self._handle_response(response)
 
-    def search_evidence_by_dimensions(
-    self,
-    query: str,
-    company_id: str,
-    top_k: int = 5,
-    ) -> Dict[str, Any]:
-        """GET /api/v1/search/dimensions — all 7 dimensions at once."""
+    def submit_dd_finding(
+        self,
+        company_id: str,
+        ticker: str,
+        title: str,
+        finding: str,
+        dimension: str,
+        severity: str,
+        assessor: str
+    ):
+        """Submit DD finding."""
+        response = requests.post(
+            f"{self.base_url}/analyst-notes/dd-finding",
+            json={
+                "company_id": company_id,
+                "ticker": ticker,
+                "title": title,
+                "finding": finding,
+                "dimension": dimension,
+                "severity": severity,
+                "assessor": assessor
+            },
+            timeout=30
+        )
+        return self._handle_response(response)
+
+    def submit_data_room_summary(
+        self,
+        company_id: str,
+        ticker: str,
+        document_name: str,
+        summary: str,
+        dimension: str,
+        assessor: str
+    ):
+        """Submit data room document summary."""
+        response = requests.post(
+            f"{self.base_url}/analyst-notes/data-room",
+            json={
+                "company_id": company_id,
+                "ticker": ticker,
+                "document_name": document_name,
+                "summary": summary,
+                "dimension": dimension,
+                "assessor": assessor
+            },
+            timeout=30
+        )
+        return self._handle_response(response)
+
+    def submit_meeting_notes(
+        self,
+        company_id: str,
+        ticker: str,
+        title: str,
+        notes: str,
+        dimensions_discussed: list,
+        assessor: str
+    ):
+        """Submit management meeting notes."""
+        response = requests.post(
+            f"{self.base_url}/analyst-notes/meeting",
+            json={
+                "company_id": company_id,
+                "ticker": ticker,
+                "title": title,
+                "notes": notes,
+                "dimensions_discussed": dimensions_discussed,
+                "assessor": assessor
+            },
+            timeout=30
+        )
+        return self._handle_response(response)
+
+    def get_analyst_notes(
+        self,
+        company_id: str,
+        note_type: str = None,
+        dimension: str = None
+    ):
+        """Get all analyst notes for a company."""
+        params = {}
+        if note_type:
+            params["note_type"] = note_type
+        if dimension:
+            params["dimension"] = dimension
+
         response = requests.get(
-            f"{self.base_url}/search/dimensions",
-            params={"query": query, "company_id": company_id, "top_k": top_k},
-            timeout=60,
+            f"{self.base_url}/analyst-notes/company/{company_id}",
+            params=params,
+            timeout=30
         )
         return self._handle_response(response)
