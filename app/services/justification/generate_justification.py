@@ -16,6 +16,7 @@ HyDE wiring (Member B):
 
 from __future__ import annotations
 
+import re
 from typing import List, Optional, Union
 import structlog
 
@@ -94,10 +95,17 @@ async def generate_justification(
 
     # Step 2 — Retrieve relevant evidence using hybrid search
     # Uses both dense (ChromaDB) + sparse (BM25) + RRF fusion
+    # Documents are indexed with company_id=UUID and ticker=TICKER.
+    # Detect which format the caller passed so the filter hits the right field.
+    _UUID_RE = re.compile(
+        r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        re.IGNORECASE,
+    )
+    company_field = "company_id" if _UUID_RE.match(company_id) else "ticker"
     filter_metadata = {
         "$and": [
-            {"company_id": {"$eq": company_id}},
-            {"dimension":  {"$eq": dimension}},
+            {company_field: {"$eq": company_id}},
+            {"dimension":   {"$eq": dimension}},
         ]
     }
 

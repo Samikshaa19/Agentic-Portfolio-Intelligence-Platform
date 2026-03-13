@@ -9,6 +9,24 @@ import gc
 import time
 
 
+def _matches_metadata_filter(metadata: dict, filter_metadata: dict) -> bool:
+    """
+    Check whether document metadata satisfies a ChromaDB-style filter.
+    Handles $and operator and $eq operator so BM25 sparse results can be
+    filtered with the same syntax used for the ChromaDB dense leg.
+    """
+    if "$and" in filter_metadata:
+        return all(_matches_metadata_filter(metadata, cond) for cond in filter_metadata["$and"])
+    for key, val in filter_metadata.items():
+        if isinstance(val, dict):
+            if "$eq" in val and metadata.get(key) != val["$eq"]:
+                return False
+        else:
+            if metadata.get(key) != val:
+                return False
+    return True
+
+
 @dataclass
 class RetrievedDocument:
     doc_id: str
@@ -188,10 +206,11 @@ class HybridRetriever:
         sparse_results = self.sparse_retrieve(query, n=n)
 
         # If sparse filtering is desired, apply it post-retrieval
+        # Uses _matches_metadata_filter() to correctly handle $and / $eq syntax
         if filter_metadata:
             sparse_results = [
                 r for r in sparse_results
-                if all(r.metadata.get(key) == val for key, val in filter_metadata.items())
+                if _matches_metadata_filter(r.metadata, filter_metadata)
             ]
 
         return self._rrf_fusion(dense_results, sparse_results, k=k)
