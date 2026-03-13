@@ -45,12 +45,12 @@ class APIClient:
         if industry_id:
             params["industry_id"] = industry_id
         
-        response = requests.get(f"{self.base_url}/companies", params=params, timeout=60)
+        response = requests.get(f"{self.base_url}/companies", params=params, timeout=120)
         return self._handle_response(response)
     
     def get_company(self, company_id: str) -> Dict[str, Any]:
         """Get a specific company by ID"""
-        response = requests.get(f"{self.base_url}/companies/{company_id}", timeout=60)
+        response = requests.get(f"{self.base_url}/companies/{company_id}", timeout=120)
         return self._handle_response(response)
     
     def create_company(self, name: str, ticker: str, industry_id: str, position_factor: float = 0.0) -> Dict[str, Any]:
@@ -61,13 +61,13 @@ class APIClient:
             "industry_id": industry_id,
             "position_factor": position_factor
         }
-        response = requests.post(f"{self.base_url}/companies", json=data, timeout=10)
+        response = requests.post(f"{self.base_url}/companies", json=data, timeout=120)
         return self._handle_response(response)
     
     def get_industries(self, page: int = 1, page_size: int = 100) -> Dict[str, Any]:
         """Get all industries"""
         params = {"page": page, "page_size": page_size}
-        response = requests.get(f"{self.base_url}/industries", params=params, timeout=10)
+        response = requests.get(f"{self.base_url}/industries", params=params, timeout=120)
         return self._handle_response(response)
     
     def get_company_signals(self, company_id: str, category: str = None, page: int = 1, page_size: int = 20) -> Dict[str, Any]:
@@ -79,7 +79,7 @@ class APIClient:
         response = requests.get(
             f"{self.base_url}/signals/companies/{company_id}",
             params=params,
-            timeout=10
+            timeout=120
         )
         return self._handle_response(response)
     
@@ -87,7 +87,7 @@ class APIClient:
         """Get aggregated signal summary for a company"""
         response = requests.get(
             f"{self.base_url}/signals/companies/{company_id}/summary",
-            timeout=10
+            timeout=120
         )
         return self._handle_response(response)
     
@@ -97,7 +97,7 @@ class APIClient:
         """Recalculate signal summary for a company"""
         response = requests.post(
             f"{self.base_url}/signals/companies/{company_id}/summary/refresh",
-            timeout=10
+            timeout=120
         )
         return self._handle_response(response)
     
@@ -118,12 +118,12 @@ class APIClient:
         if assessment_type:
             params["assessment_type"] = assessment_type
         
-        response = requests.get(f"{self.base_url}/assessments", params=params, timeout=10)
+        response = requests.get(f"{self.base_url}/assessments", params=params, timeout=120)
         return self._handle_response(response)
     
     def get_assessment(self, assessment_id: str) -> Dict[str, Any]:
         """Get assessment with dimension scores"""
-        response = requests.get(f"{self.base_url}/assessments/{assessment_id}", timeout=10)
+        response = requests.get(f"{self.base_url}/assessments/{assessment_id}", timeout=120)
         return self._handle_response(response)
     
     def get_company_by_ticker(self, ticker: str) -> Optional[Dict[str, Any]]:
@@ -306,75 +306,36 @@ class APIClient:
 
     def update_company(self, company_id: str, name: str, ticker: str, industry_id: str, position_factor: float) -> Dict[str, Any]:
         data = {"name": name, "ticker": ticker, "industry_id": industry_id, "position_factor": position_factor}
-        response = requests.put(f"{self.base_url}/companies/{company_id}", json=data, timeout=10)
+        response = requests.put(f"{self.base_url}/companies/{company_id}", json=data, timeout=120)
         return self._handle_response(response)
 
     def delete_company(self, company_id: str) -> bool:
-        response = requests.delete(f"{self.base_url}/companies/{company_id}", timeout=10)
+        response = requests.delete(f"{self.base_url}/companies/{company_id}", timeout=120)
         return response.status_code == 204
 
     def hard_delete_company(self, company_id: str) -> bool:
-        response = requests.delete(f"{self.base_url}/companies/{company_id}/hard", timeout=10)
+        response = requests.delete(f"{self.base_url}/companies/{company_id}/hard", timeout=120)
         return response.status_code == 204
 
     def create_industry(self, name: str, sector: str, h_r_base: float) -> Dict[str, Any]:
         data = {"name": name, "sector": sector, "h_r_base": h_r_base}
-        response = requests.post(f"{self.base_url}/industries", json=data, timeout=10)
+        response = requests.post(f"{self.base_url}/industries", json=data, timeout=120)
         return self._handle_response(response)
 
     def delete_industry(self, industry_id: str) -> bool:
-        response = requests.delete(f"{self.base_url}/industries/{industry_id}", timeout=10)
+        response = requests.delete(f"{self.base_url}/industries/{industry_id}", timeout=120)
         return response.status_code == 204
 
     def get_sectors(self) -> list:
-        response = requests.get(f"{self.base_url}/sectors", timeout=10)
+        response = requests.get(f"{self.base_url}/sectors", timeout=120)
         result = self._handle_response(response)
         return result if isinstance(result, list) else []
 
-    # def get_justification(self, company_id: str, dimension: str) -> Dict[str, Any]:
-    #     """POST /rag/justify — RAG-generated score justification for one dimension."""
-    #     response = requests.post(
-    #         f"{self.base_url}/rag/justify",
-    #         json={"company_id": company_id, "dimension": dimension},
-    #         timeout=120,
-    #     )
-    #     return self._handle_response(response)
-
-    # def get_ic_prep(self, company_id: str) -> Dict[str, Any]:
-    #     """POST /rag/ic-prep — full IC Meeting Package across all 7 dimensions."""
-    #     response = requests.post(
-    #         f"{self.base_url}/rag/ic-prep",
-    #         json={"company_id": company_id},
-    #         timeout=300,
-    #     )
-    #     return self._handle_response(response)
-
-    # def search_evidence(
-    #     self,
-    #     query: str,
-    #     company_id: str = "",
-    #     dimension: str = "",
-    #     min_confidence: float = 0.0,
-    # ) -> Dict[str, Any]:
-    #     """GET /rag/search — hybrid evidence search (dense + BM25 RRF)."""
-    #     params: Dict[str, Any] = {"query": query}
-    #     if company_id:     params["company_id"]      = company_id
-    #     if dimension:      params["dimension"]        = dimension
-    #     if min_confidence: params["min_confidence"]   = min_confidence
-    #     response = requests.get(
-    #         f"{self.base_url}/rag/search",
-    #         params=params,
-    #         timeout=30,
-    #     )
-    #     return self._handle_response(response)
-
-    # ── RAG / CS4 endpoints ────────────────────────────────────────────────────
-    # Add these 3 methods at the bottom of the APIClient class.
 
     def get_justification(self, company_id: str, dimension: str,
-                        score: float, level: int, level_name: str,
-                        rubric_criteria: str, rubric_keywords: list,
-                        top_k: int = 15) -> Dict[str, Any]:
+                          score: float, level: int, level_name: str,
+                          rubric_criteria: str, rubric_keywords: list,
+                          top_k: int = 15) -> Dict[str, Any]:
         """POST /api/v1/justify — full payload required by JustifyRequest."""
         response = requests.post(
             f"{self.base_url}/justify",
@@ -436,31 +397,16 @@ class APIClient:
                 except json.JSONDecodeError:
                     continue
 
-    # def search_evidence(
-    #     self,
-    #     query: str,
-    #     company_id: str = "",
-    #     dimension: str = "",
-    #     min_confidence: float = 0.0,
-    # ) -> Dict[str, Any]:
-    #     """GET /api/v1/search — real endpoint, live now."""
-    #     params: Dict[str, Any] = {"query": query}
-    #     if company_id:     params["company_id"]     = company_id
-    #     if dimension:      params["dimension"]       = dimension
-    #     if min_confidence: params["min_confidence"]  = min_confidence
-    #     response = requests.get(
-    #         f"{self.base_url}/search",   # ← correct path, no /rag/ prefix
-    #         params=params,
-    #         timeout=30,
-    #     )
-    #     return self._handle_response(response)
-    def search_evidence(self, query, company_id="", dimension="", min_confidence=0.0):
-        params = {"query": query}
-        if company_id: params["company_id"] = company_id
-        if dimension:  params["dimension"]  = dimension
-        response = requests.get(f"{self.base_url}/search", params=params, timeout=30)
-        if response.status_code == 400:
-            return {"_error": response.json().get("detail", "Invalid input detected")}
+    def get_ic_prep(self, ticker: str, dimensions: list = None) -> Dict[str, Any]:
+        """POST /api/v1/rag/ic-prep — company_id field accepts ticker directly."""
+        body = {"company_id": ticker}
+        if dimensions:
+            body["focus_dimensions"] = dimensions  # ← matches ICPrepRequest field name
+        response = requests.post(
+            f"{self.base_url}/rag/ic-prep",
+            json=body,
+            timeout=300,
+        )
         return self._handle_response(response)
 
     # ══════════════════════════════════════════════════════════════════════════

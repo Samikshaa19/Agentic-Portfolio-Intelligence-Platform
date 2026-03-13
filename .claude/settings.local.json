@@ -5,7 +5,10 @@
       "Bash(python:*)",
       "Bash(cd:*)",
       "WebFetch(domain:www.goldmansachs.com)",
-      "WebFetch(domain:corporate.walmart.com)"
+      "WebFetch(domain:corporate.walmart.com)",
+      "Bash(curl:*)",
+      "Bash(sqlite3:*)",
+      "Bash(poetry run python:*)"
     ]
   }
 }

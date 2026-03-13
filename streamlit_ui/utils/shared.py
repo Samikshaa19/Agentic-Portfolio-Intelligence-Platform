@@ -131,6 +131,14 @@ MOCK_IC_PREP = {
     "company_id": "NVDA",
     "overall_score": 78.4,
     "recommendation": "Strong Buy",
+    "executive_summary": (
+        "NVDA demonstrates exceptional AI readiness with a strong Org-AI-R score of 78.4, "
+        "driven by best-in-class GPU technology infrastructure and a dominant portfolio of "
+        "AI use cases. Key strengths include industry-leading technology stack (89/100) and "
+        "robust data infrastructure (82/100). Primary investment risks center on organizational "
+        "culture gaps (55/100) and governance maturity (71/100). Overall assessment supports "
+        "a **Strong Buy** recommendation based on technical capabilities outweighing cultural risks."
+    ),
     "strengths": [
         "Best-in-class GPU technology stack (89)",
         "Dominant use case portfolio (91)",
@@ -143,11 +151,13 @@ MOCK_IC_PREP = {
     ],
     "dimensions": [
         {
-            "key":   d["key"],
-            "label": d["label"],
-            "score": MOCK_ASSESSMENT["dimension_scores"][d["key"]],
-            "summary": f"{d['label']} analysis: score reflects current capabilities vs. rubric criteria.",
-            "gap":   f"Improve {d['label'].lower()} to reach the next level.",
+            "key":        d["key"],
+            "label":      d["label"],
+            "score":      MOCK_ASSESSMENT["dimension_scores"][d["key"]],
+            "level":      get_level(MOCK_ASSESSMENT["dimension_scores"][d["key"]]).min_score // 20,
+            "level_name": get_level(MOCK_ASSESSMENT["dimension_scores"][d["key"]]).label,
+            "summary":    f"{d['label']} analysis: score reflects current capabilities vs. rubric criteria.",
+            "gap":        f"Improve {d['label'].lower()} to reach the next level.",
         }
         for d in DIMENSIONS
     ],
