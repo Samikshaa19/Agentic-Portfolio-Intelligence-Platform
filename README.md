@@ -67,9 +67,9 @@ The PE Org-AI-R platform helps private equity firms assess the **AI readiness** 
 | Resource | URL |
 |---|---|
 | Live Application | http://3.238.229.221:8501/ |
-| Swagger API | https://pe-orgair-api.onrender.com/docs |
+| Swagger API | http://3.238.229.221:8000/docs |
 | Codelab | https://codelabs-preview.appspot.com/?file_id=1kX1iQqu4YM3XUEZyI9U2A-_b2k6D39ZAeFSnF4FmIyA#0 |
-| Video Presentation | [Watch on SharePoint](https://northeastern-my.sharepoint.com/:v:/g/personal/gupta_samik_northeastern_edu/IQBrKEc8Zd2USaNVIIV2BxKPAVKVQtjK0oMoku1AV12N2iA) |
+| Video Presentation | [Watch on SharePoint](https://northeastern-my.sharepoint.com/:v:/r/personal/shukla_sid_northeastern_edu/Documents/Recordings/Meeting%20in%20Big%20Data-20260313_153232-Meeting%20Recording.mp4?csf=1&web=1&e=BUMptU&nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJTdHJlYW1XZWJBcHAiLCJyZWZlcnJhbFZpZXciOiJTaGFyZURpYWxvZy1MaW5rIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXcifX0%3D) |
 
 ---
 
@@ -218,26 +218,26 @@ Evidence mapper, rubric scorer, V^R / H^R / Synergy / Org-AI-R calculators, Glas
 
 ### Case Study 4 — RAG & Search
 
-| Lab | Task | Description |
-|---|---|---|
-| Lab 7 | 7.0a | CS1 Company Service Client — TTL-cached company context |
-| Lab 7 | 7.0b | CS2 Evidence Client — rich content paragraph builder |
-| Lab 7 | 7.0c | CS3 Scoring Client — dimension scores + rubric data |
-| Lab 8 | 8.0a | Dimension Mapper — CS2 signals → 7 dimensions with weights |
-| Lab 8 | 8.0b | HybridRetriever — ChromaDB dense + BM25 sparse + RRF fusion |
-| Lab 8 | 8.0c | Evidence Indexing DAG — nightly Airflow pipeline to ChromaDB |
-| Lab 8 | 8.0d | Analyst Notes Collector — submit interviews and DD findings |
-| Lab 8 | 8.0e | HyDERetriever — hypothetical document embedding query expansion |
-| Lab 9 | 9.0a | Evidence Matcher — `_match_to_rubric()` with keyword scoring |
-| Lab 9 | 9.0b | Gap Analysis — `_identify_gaps()` and `_assess_strength()` |
-| Lab 9 | 9.0c | LLM Orchestration — IC memo generation with PII/injection protection |
-| Lab 9 | 9.0d | Justification Coordinator — `generate_justification()` wiring |
-| Lab 10 | 10.0a | IC Orchestrator — `prepare_meeting()` across all 7 dimensions |
-| Lab 10 | 10.0b | Strengths & Risks — Level ≥ 4 strengths, talent/evidence risks |
-| Lab 11 | 11.0a | Search API — `GET /search` and `GET /search/dimensions` |
-| Lab 11 | 11.0b | Justification API — `POST /justify` with HyDE retriever |
-| Lab 11 | 11.0c | IC Prep API — `POST /rag/ic-prep` with focus_dimensions |
-| Lab 11 | 11.0d | Test Suite — justify API, HyDE wiring, gap analysis |
+| Description |
+|---|
+| CS1 Company Service Client — TTL-cached company context |
+| CS2 Evidence Client — rich content paragraph builder |
+| CS3 Scoring Client — dimension scores + rubric data |
+| Dimension Mapper — CS2 signals → 7 dimensions with weights |
+| HybridRetriever — ChromaDB dense + BM25 sparse + RRF fusion |
+| Evidence Indexing DAG — nightly Airflow pipeline to ChromaDB |
+| Analyst Notes Collector — submit interviews and DD findings |
+| HyDERetriever — hypothetical document embedding query expansion |
+| Evidence Matcher — `_match_to_rubric()` with keyword scoring |
+| Gap Analysis — `_identify_gaps()` and `_assess_strength()` |
+| LLM Orchestration — IC memo generation with PII/injection protection |
+| Justification Coordinator — `generate_justification()` wiring |
+| IC Orchestrator — `prepare_meeting()` across all 7 dimensions |
+| Strengths & Risks — Level ≥ 4 strengths, talent/evidence risks |
+| Search API — `GET /search` and `GET /search/dimensions` |
+| Justification API — `POST /justify` with HyDE retriever |
+| IC Prep API — `POST /rag/ic-prep` with focus_dimensions |
+| Test Suite — justify API, HyDE wiring, gap analysis |
 
 ---
 
@@ -624,7 +624,7 @@ pytest tests/cs4/ --cov=app --cov-report=term-missing
 Deployed on [AWS EC2](http://3.238.229.221:8000)
 
 | Service | Type | Description | URL |
-|---|---|---|
+|---|---|---|---|
 | pe-orgair-api | Web (Python) | FastAPI backend | http://3.238.229.221:8000 |
 | pe-orgair-ui | Web (Python) | Streamlit frontend | http://3.238.229.221:8501 |
 | pe-orgair-redis | Redis | Cache layer | - |
