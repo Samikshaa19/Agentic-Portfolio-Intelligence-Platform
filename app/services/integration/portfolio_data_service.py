@@ -198,3 +198,110 @@ class PortfolioDataService:
             logger.error("get_assessment_failed", ticker=ticker, error=str(e))
             return None
 
+    async def get_evidence(
+        self,
+        ticker: str,
+        dimension: str = "all",
+        limit: int = 10,
+    ) -> List[CS2Evidence]:
+        """
+        Fetch evidence items for a company from CS2.
+        Used by MCP evidence tool and dashboard evidence panel.
+        """
+        logger.info("get_evidence_started", ticker=ticker, dimension=dimension, limit=limit)
+        async with self._cs2 as cs2:
+            try:
+                evidence = await cs2.get_evidence_by_ticker(ticker)
+                logger.info("cs2_evidence_fetched", ticker=ticker, raw_count=len(evidence))
+
+                if dimension != "all":
+                    before = len(evidence)
+                    evidence = [
+                        e for e in evidence
+                        if e.signal_category.value == dimension
+                        or e.source_type.value == dimension
+                    ]
+                    logger.info("evidence_filtered", ticker=ticker, dimension=dimension, before=before, after=len(evidence))
+
+                result = evidence[:limit]
+                logger.info("get_evidence_complete", ticker=ticker, returned=len(result))
+                return result
+            except Exception as e:
+                logger.error("get_evidence_failed", ticker=ticker, error=str(e))
+                return []
+
+    async def get_justification(
+        self,
+        ticker: str,
+        dimension: str,
+    ) -> Optional[CompanyScoreJustification]:
+        """
+        Generate a CS4 RAG justification for one dimension score.
+        Used by MCP justification tool and dashboard justify panel.
+        """
+        company = await self._resolve_company(ticker)
+        if company is None:
+            return None
+
+        try:
+            assessment = await self._cs3.get_assessment(company.company_id)
+            dim_score = assessment.dimension_scores.get(
+                __import__("app.models.enums", fromlist=["Dimension"]).Dimension(dimension)
+            )
+            if dim_score is None:
+                logger.warning("dimension_not_found", ticker=ticker, dimension=dimension)
+                return None
+
+            from app.models.enums import ScoreLevel
+            level = ScoreLevel.from_score(float(dim_score.score))
+
+            # Fetch rubric keywords from CS3 local constants
+            rubric_list = await self._cs3.get_rubric(
+                __import__("app.models.enums", fromlist=["Dimension"]).Dimension(dimension)
+            )
+            rubric = next(
+                (r for r in rubric_list if r.level == level), rubric_list[0] if rubric_list else None
+            )
+            rubric_keywords = rubric.keywords if rubric else []
+            rubric_criteria = ", ".join(rubric_keywords)
+
+            justification = await generate_justification(
+                company_id=company.company_id,
+                dimension=dimension,
+                score=float(dim_score.score),
+                level=level.value,
+                level_name=level.name_label,
+                rubric_criteria=rubric_criteria,
+                rubric_keywords=rubric_keywords,
+                retriever=self._retriever,
+            )
+
+            return CompanyScoreJustification(
+                company_id=company.company_id,
+                dimension=dimension,
+                score=float(dim_score.score),
+                level=level.value,
+                level_name=level.name_label,
+                summary=justification.summary,
+                cited_evidence=[
+                    {
+                        "doc_id": e.doc_id,
+                        "source": e.source,
+                        "content": e.content[:300],
+                        "keywords_matched": e.keywords_matched,
+                        "relevance_score": e.relevance_score,
+                    }
+                    for e in justification.cited_evidence
+                ],
+                gaps=justification.gaps,
+                evidence_strength=justification.evidence_strength,
+            )
+
+        except Exception as e:
+            logger.error(
+                "get_justification_failed",
+                ticker=ticker,
+                dimension=dimension,
+                error=str(e),
+            )
+            return None
