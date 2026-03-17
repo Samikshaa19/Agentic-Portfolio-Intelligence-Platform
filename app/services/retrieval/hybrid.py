@@ -7,6 +7,7 @@ from typing import List, Dict, Any, Optional
 from collections import defaultdict
 import gc
 import time
+import hashlib
 
 
 def _matches_metadata_filter(metadata: dict, filter_metadata: dict) -> bool:
@@ -25,6 +26,29 @@ def _matches_metadata_filter(metadata: dict, filter_metadata: dict) -> bool:
             if metadata.get(key) != val:
                 return False
     return True
+
+
+def _generate_content_based_id(content: str, metadata: Dict[str, Any]) -> str:
+    """
+    Generate deterministic ID from content fingerprint.
+
+    WHY: Prevents duplicate indexing of identical evidence.
+         Same content + company + source = same ID every time.
+
+    Args:
+        content: The evidence text
+        metadata: Must contain company_id and source_type
+
+    Returns:
+        MD5 hash (32 char hex string)
+    """
+    company_id = metadata.get("company_id", "")
+    source_type = metadata.get("source_type", "")
+
+    # Create fingerprint from content + identifying metadata
+    fingerprint = f"{content}::{company_id}::{source_type}"
+
+    return hashlib.md5(fingerprint.encode("utf-8")).hexdigest()
 
 
 @dataclass
@@ -68,26 +92,48 @@ class HybridRetriever:
 
     def index_documents(self, documents: List[Dict[str, Any]]) -> int:
         contents  = [d["content"]          for d in documents]
-        ids       = [d["doc_id"]           for d in documents]
         metadatas = [d.get("metadata", {}) for d in documents]
 
+        # Generate deterministic IDs from content fingerprint
+        # WHY: Prevents re-indexing same content with different API UUIDs
+        ids = [
+            _generate_content_based_id(content, metadata)
+            for content, metadata in zip(contents, metadatas)
+        ]
+
+        # Deduplicate within batch (ChromaDB upsert requires unique IDs in batch)
+        # WHY: If same content appears twice in input, keep only last occurrence
+        seen = {}
+        for i, doc_id in enumerate(ids):
+            seen[doc_id] = i  # Last index wins
+
+        unique_indices = sorted(seen.values())
+        unique_ids = [ids[i] for i in unique_indices]
+        unique_contents = [contents[i] for i in unique_indices]
+        unique_metadatas = [metadatas[i] for i in unique_indices]
+
         # dense indexing (ChromaDB)
-        
-        embeddings = self._encoder.encode(contents).tolist()
-        self._collection.add(
-            ids=ids,
+        embeddings = self._encoder.encode(unique_contents).tolist()
+
+        # CHANGED: Use upsert instead of add
+        # WHY: Overwrites existing entries with same ID instead of erroring
+        #      Allows safe re-indexing and prevents duplicates
+        self._collection.upsert(
+            ids=unique_ids,
             embeddings=embeddings,
-            documents=contents,
-            metadatas=metadatas,
+            documents=unique_contents,
+            metadatas=unique_metadatas,
         )
 
-        # Sparse indexing — extend corpus and rebuild BM25 index
-        self._corpus.extend(contents)
-        self._doc_ids.extend(ids)
-        self._metadata.extend(metadatas)
+        # Sparse indexing — rebuild BM25 index from ChromaDB truth
+        # WHY: After upsert, need to sync BM25 corpus with ChromaDB state
+        existing = self._collection.get(include=["documents", "metadatas"])
+        self._corpus   = existing["documents"]
+        self._doc_ids  = existing["ids"]
+        self._metadata = existing["metadatas"]
         self._bm25 = BM25Okapi([text.lower().split() for text in self._corpus])
 
-        return len(documents)
+        return len(unique_ids)  # Return count of unique docs indexed
 
     def dense_retrieve(
         self,
