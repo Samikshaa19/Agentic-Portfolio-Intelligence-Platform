@@ -305,3 +305,245 @@ class PortfolioDataService:
                 error=str(e),
             )
             return None
+
+    async def get_dimension_scores(self, ticker: str) -> Dict[str, float]:
+        """
+        Return flat {dimension_name: score} dict for a ticker.
+        Convenience method used by Fund-AI-R calculator (Task 10.5).
+        """
+        assessment = await self.get_assessment(ticker)
+        if assessment is None:
+            return {}
+        return {
+            d.value: float(s.score)
+            for d, s in assessment.dimension_scores.items()
+        }
+
+    # Internals 
+
+    async def _build_company_view(
+        self,
+        company: CompanyContext,
+        cs2: CS2Client,
+    ) -> PortfolioCompanyView:
+        """
+        Assemble a PortfolioCompanyView from three sources, concurrently:
+
+          1. Snowflake assessments table  → top-level scores, CI, evidence_count
+          2. CS3 /org-air endpoint        → dimension_scores (7 dim breakdown)
+          3. CS2 evidence API             → evidence list length (cross-check)
+          4. Snowflake assessments table  → oldest row for entry_score
+        """
+        # Fan out: DB row + CS3 dimension scores + CS2 evidence
+        db_row_task   = asyncio.create_task(self._get_latest_assessment_row(company.company_id))
+        cs3_task      = asyncio.create_task(self._cs3.get_assessment(company.company_id))
+        evidence_task = asyncio.create_task(cs2.get_evidence(company.company_id))
+        entry_task    = asyncio.create_task(self._get_entry_score(company.company_id))
+
+        db_row, cs3_assessment, evidence, entry_score = await asyncio.gather(
+            db_row_task, cs3_task, evidence_task, entry_task,
+            return_exceptions=True,
+        )
+
+        # ── Scores: prefer Snowflake row (source of truth), fall back to CS3 ──
+        if isinstance(db_row, Exception) or db_row is None:
+            logger.warning("db_row_missing", ticker=company.ticker)
+            db_row = {}
+
+        if isinstance(cs3_assessment, Exception):
+            logger.error("cs3_assessment_failed", ticker=company.ticker, error=str(cs3_assessment))
+            cs3_assessment = None
+
+        if isinstance(evidence, Exception):
+            logger.warning("evidence_fetch_failed", ticker=company.ticker, error=str(evidence))
+            evidence = []
+
+        if isinstance(entry_score, Exception):
+            entry_score = 45.0
+
+        org_air  = db_row.get("final_score")   or (float(cs3_assessment.org_air_score) if cs3_assessment else 0.0)
+        vr       = db_row.get("v_r_score")     or (float(cs3_assessment.vr_score)      if cs3_assessment else 0.0)
+        hr       = db_row.get("hr_score")      or (float(cs3_assessment.hr_score)      if cs3_assessment else 0.0)
+        synergy  = db_row.get("synergy_score") or (float(cs3_assessment.synergy_score) if cs3_assessment else 0.0)
+
+        ci_lower = db_row.get("ci_lower")
+        ci_upper = db_row.get("ci_upper")
+        if ci_lower is None or ci_upper is None:
+            ci_lower, ci_upper = (
+                cs3_assessment.confidence_interval
+                if cs3_assessment and cs3_assessment.confidence_interval
+                else (0.0, 0.0)
+            )
+
+        # evidence_count: DB is most reliable (already counted at scoring time)
+        ev_count = db_row.get("evidence_count") or (
+            len(evidence) if isinstance(evidence, list) else 0
+        )
+
+        # dimension_scores only come from CS3 (not stored in assessments table)
+        dim_scores = (
+            {d.value: float(s.score) for d, s in cs3_assessment.dimension_scores.items()}
+            if cs3_assessment
+            else {}
+        )
+
+        return PortfolioCompanyView(
+            company_id=company.company_id,
+            ticker=company.ticker,
+            name=company.name,
+            sector=company.sector,
+            org_air=org_air,
+            vr_score=vr,
+            hr_score=hr,
+            synergy_score=synergy,
+            dimension_scores=dim_scores,
+            confidence_interval=(ci_lower, ci_upper),
+            entry_org_air=entry_score,
+            delta_since_entry=org_air - entry_score,
+            evidence_count=ev_count,
+        )
+
+    async def _get_latest_assessment_row(self, company_id: str) -> Optional[Dict]:
+        """
+        Fetch the most recent assessment row from Snowflake for a company.
+
+        Returns a dict with all numeric columns, or None if not found.
+        Columns (from DESC TABLE ASSESSMENTS):
+            final_score, v_r_score, hr_score, synergy_score,
+            position_factor, talent_concentration, market_cap_percentile,
+            evidence_count, confidence_level, sem, ci_lower, ci_upper,
+            created_at
+        """
+        from app.services.snowflake import get_connection
+        from app.config import get_settings
+
+        settings = get_settings()
+        conn = None
+        cur = None
+        try:
+            conn = get_connection()
+            cur = conn.cursor()
+            cur.execute(
+                f"""
+                SELECT
+                    final_score,
+                    v_r_score,
+                    hr_score,
+                    synergy_score,
+                    position_factor,
+                    talent_concentration,
+                    market_cap_percentile,
+                    evidence_count,
+                    confidence_level,
+                    sem,
+                    ci_lower,
+                    ci_upper,
+                    created_at
+                FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.assessments
+                WHERE company_id = %s
+                ORDER BY created_at DESC
+                LIMIT 1
+                """,
+                (str(company_id),),
+            )
+            row = cur.fetchone()
+            if row:
+                return {
+                    "final_score":           float(row[0])  if row[0]  is not None else None,
+                    "v_r_score":             float(row[1])  if row[1]  is not None else None,
+                    "hr_score":              float(row[2])  if row[2]  is not None else None,
+                    "synergy_score":         float(row[3])  if row[3]  is not None else None,
+                    "position_factor":       float(row[4])  if row[4]  is not None else None,
+                    "talent_concentration":  float(row[5])  if row[5]  is not None else None,
+                    "market_cap_percentile": float(row[6])  if row[6]  is not None else None,
+                    "evidence_count":        int(row[7])    if row[7]  is not None else 0,
+                    "confidence_level":      float(row[8])  if row[8]  is not None else None,
+                    "sem":                   float(row[9])  if row[9]  is not None else None,
+                    "ci_lower":              float(row[10]) if row[10] is not None else None,
+                    "ci_upper":              float(row[11]) if row[11] is not None else None,
+                    "created_at":            row[12],
+                }
+        except Exception as e:
+            logger.warning(
+                "assessment_row_fetch_failed",
+                company_id=company_id,
+                error=str(e),
+            )
+        finally:
+            if cur:
+                cur.close()
+            if conn:
+                conn.close()
+        return None
+
+    async def _get_entry_score(self, company_id: str) -> float:
+        """
+        Get entry Org-AI-R score for delta-since-entry calculation.
+
+        Queries the Snowflake assessments table for the OLDEST row
+        (ORDER BY created_at ASC) — that is the score at portfolio entry.
+        Falls back to 45.0 (sector-average placeholder) if none exists.
+        """
+        from app.services.snowflake import get_connection
+        from app.config import get_settings
+
+        settings = get_settings()
+        conn = None
+        cur = None
+        try:
+            conn = get_connection()
+            cur = conn.cursor()
+            cur.execute(
+                f"""
+                SELECT final_score
+                FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.assessments
+                WHERE company_id = %s
+                ORDER BY created_at ASC
+                LIMIT 1
+                """,
+                (str(company_id),),
+            )
+            row = cur.fetchone()
+            if row and row[0] is not None:
+                return float(row[0])
+        except Exception as e:
+            logger.warning(
+                "entry_score_fetch_failed",
+                company_id=company_id,
+                error=str(e),
+            )
+        finally:
+            if cur:
+                cur.close()
+            if conn:
+                conn.close()
+        return 45.0  # Fallback: sector-average placeholder
+
+    async def _resolve_company(self, ticker: str) -> Optional[CompanyContext]:
+        """Resolve ticker → CompanyContext via CS1."""
+        try:
+            async with self._cs1 as cs1:
+                return await cs1.get_company_context(ticker)
+        except Exception as e:
+            logger.error("resolve_company_failed", ticker=ticker, error=str(e))
+            return None
+
+_service: Optional[PortfolioDataService] = None
+
+
+def get_portfolio_data_service(
+    api_url: str = _DEFAULT_API_URL,
+    chroma_dir: str = "./chroma_data",
+) -> PortfolioDataService:
+    """
+    Return the singleton PortfolioDataService.
+    Call this everywhere instead of constructing directly.
+    """
+    global _service
+    if _service is None:
+        _service = PortfolioDataService(api_url=api_url, chroma_dir=chroma_dir)
+    return _service
+
+
+# Spec-compatible alias
+portfolio_data_service = get_portfolio_data_service()
