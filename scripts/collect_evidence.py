@@ -17,9 +17,10 @@ from app.reports.patent_report import write_patent_report
 from app.models.signal import ExternalSignal
 from app.models.signal import SignalCategory, SignalSource
 
-from app.services import signal_service
+from app.services import company_service, signal_service
 from app.services.snowflake import get_connection
 from app.config import get_settings
+
 
 logger = structlog.get_logger()
 
@@ -78,17 +79,20 @@ async def get_or_create_company(ticker: str, name: str, sector: str) -> UUID:
 		from uuid import uuid4
 
 		company_id = str(uuid4())
+		from app.services import company_service
+		company = company_service.get_company_by_id(company_id)
+		leadership_url=company.leadership_url if company else None
 		now = datetime.now(timezone.utc)
 
 		cur.execute(
 			f"""
 			INSERT INTO {_fq_table('COMPANIES')} (
-				id, name, ticker, industry_id, position_factor,
+				id, name, ticker, industry_id, position_factor,leadership_url,
 				is_deleted, created_at, updated_at
 			)
-			VALUES (%s, %s, %s, %s, %s, FALSE, %s, %s)
+			VALUES (%s, %s, %s, %s, %s,%s, FALSE, %s, %s)
 			""",
-			(company_id, name, ticker, industry_id, 0.0, now, now),
+			(company_id, name, ticker, industry_id, 0.0, leadership_url, now, now),
 		)
 		conn.commit()
 
@@ -220,11 +224,15 @@ async def collect_leadership_signals(ticker: str, company_id: UUID, company_name
 	from app.pipelines.leadership_signals import LeadershipSignalCollector
 
 	collector = LeadershipSignalCollector()
+	from app.services import company_service
+	company = company_service.get_company_by_id(company_id)
+
 	try:
 		signal = await collector.analyze_company_leadership(
 			company_id=company_id,
 			ticker=ticker,
 			company_name=company_name,
+			leadership_url=company.leadership_url
 		)
 		signal_service.store_signal(signal)
 
