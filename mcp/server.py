@@ -38,14 +38,8 @@ from app.services.integration.portfolio_data_service import (
 logger = structlog.get_logger()
 
 # ── MCP server instance ────────────────────────────────────────────────────────
-mcp = FastMCP(
-    name="pe-org-air",
-    description=(
-        "Private-equity Org-AI-R platform. "
-        "Exposes portfolio scoring, evidence, and justification data "
-        "for AI-driven due-diligence agents."
-    ),
-)
+mcp = FastMCP("pe-org-air")
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -311,7 +305,7 @@ async def get_dimension_scores(ticker: str) -> Dict[str, Any]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 # Full rubric definitions — agents use this to understand scoring criteria
-_RUBRIC: Dict[str, Any] = {
+_rubric: Dict[str, Any] = {
     "scoring_scale": {
         "description": "Org-AI-R uses a 0–100 continuous scale built from 7 weighted dimensions.",
         "levels": {
