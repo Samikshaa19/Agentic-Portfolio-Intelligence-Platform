@@ -327,64 +327,68 @@ class PortfolioDataService:
         cs2: CS2Client,
     ) -> PortfolioCompanyView:
         """
-        Assemble a PortfolioCompanyView from three sources, concurrently:
+        Assemble a PortfolioCompanyView from CS3 and CS2, concurrently:
 
-          1. Snowflake assessments table  → top-level scores, CI, evidence_count
-          2. CS3 /org-air endpoint        → dimension_scores (7 dim breakdown)
-          3. CS2 evidence API             → evidence list length (cross-check)
-          4. Snowflake assessments table  → oldest row for entry_score
+          1. CS3 /org-air endpoint → all scores, CI, dimension_scores, position_factor
+          2. CS2 evidence API      → evidence list for evidence_count
         """
-        # Fan out: DB row + CS3 dimension scores + CS2 evidence
-        db_row_task   = asyncio.create_task(self._get_latest_assessment_row(company.company_id))
+        logger.info("build_company_view_started", ticker=company.ticker, company_id=company.company_id)
+
+        # Fan out: CS3 assessment + CS2 evidence
         cs3_task      = asyncio.create_task(self._cs3.get_assessment(company.company_id))
         evidence_task = asyncio.create_task(cs2.get_evidence(company.company_id))
-        entry_task    = asyncio.create_task(self._get_entry_score(company.company_id))
 
-        db_row, cs3_assessment, evidence, entry_score = await asyncio.gather(
-            db_row_task, cs3_task, evidence_task, entry_task,
+        cs3_assessment, evidence = await asyncio.gather(
+            cs3_task, evidence_task,
             return_exceptions=True,
         )
 
-        # ── Scores: prefer Snowflake row (source of truth), fall back to CS3 ──
-        if isinstance(db_row, Exception) or db_row is None:
-            logger.warning("db_row_missing", ticker=company.ticker)
-            db_row = {}
-
+        # ── Handle CS3 assessment failure ──
         if isinstance(cs3_assessment, Exception):
             logger.error("cs3_assessment_failed", ticker=company.ticker, error=str(cs3_assessment))
-            cs3_assessment = None
+            raise cs3_assessment
 
+        # ── Handle evidence fetch failure ──
         if isinstance(evidence, Exception):
             logger.warning("evidence_fetch_failed", ticker=company.ticker, error=str(evidence))
             evidence = []
 
-        if isinstance(entry_score, Exception):
-            entry_score = 45.0
+        # ── Extract all scores from CS3 assessment ──
+        org_air = float(cs3_assessment.org_air_score)
+        vr = float(cs3_assessment.vr_score)
+        hr = float(cs3_assessment.hr_score)
+        synergy = float(cs3_assessment.synergy_score)
 
-        org_air  = db_row.get("final_score")   or (float(cs3_assessment.org_air_score) if cs3_assessment else 0.0)
-        vr       = db_row.get("v_r_score")     or (float(cs3_assessment.vr_score)      if cs3_assessment else 0.0)
-        hr       = db_row.get("hr_score")      or (float(cs3_assessment.hr_score)      if cs3_assessment else 0.0)
-        synergy  = db_row.get("synergy_score") or (float(cs3_assessment.synergy_score) if cs3_assessment else 0.0)
-
-        ci_lower = db_row.get("ci_lower")
-        ci_upper = db_row.get("ci_upper")
-        if ci_lower is None or ci_upper is None:
-            ci_lower, ci_upper = (
-                cs3_assessment.confidence_interval
-                if cs3_assessment and cs3_assessment.confidence_interval
-                else (0.0, 0.0)
-            )
-
-        # evidence_count: DB is most reliable (already counted at scoring time)
-        ev_count = db_row.get("evidence_count") or (
-            len(evidence) if isinstance(evidence, list) else 0
+        # ── Confidence interval from CS3 ──
+        ci_lower, ci_upper = (
+            cs3_assessment.confidence_interval
+            if cs3_assessment.confidence_interval
+            else (0.0, 0.0)
         )
 
-        # dimension_scores only come from CS3 (not stored in assessments table)
-        dim_scores = (
-            {d.value: float(s.score) for d, s in cs3_assessment.dimension_scores.items()}
-            if cs3_assessment
-            else {}
+        # ── Evidence count from CS3 (preferred) or CS2 evidence list length ──
+        ev_count = (
+            cs3_assessment.evidence_count
+            if hasattr(cs3_assessment, 'evidence_count') and cs3_assessment.evidence_count is not None
+            else (len(evidence) if isinstance(evidence, list) else 0)
+        )
+
+        # ── Dimension scores from CS3 ──
+        dim_scores = {d.value: float(s.score) for d, s in cs3_assessment.dimension_scores.items()}
+
+        # ── Entry score from CS3 position_factor ──
+        entry_org_air = float(cs3_assessment.position_factor) if hasattr(cs3_assessment, 'position_factor') else org_air
+
+        # ── Calculate delta since entry ──
+        delta_since_entry = org_air - entry_org_air
+
+        logger.info(
+            "build_company_view_complete",
+            ticker=company.ticker,
+            org_air=org_air,
+            entry_org_air=entry_org_air,
+            delta=delta_since_entry,
+            evidence_count=ev_count,
         )
 
         return PortfolioCompanyView(
@@ -398,8 +402,8 @@ class PortfolioDataService:
             synergy_score=synergy,
             dimension_scores=dim_scores,
             confidence_interval=(ci_lower, ci_upper),
-            entry_org_air=entry_score,
-            delta_since_entry=org_air - entry_score,
+            entry_org_air=entry_org_air,
+            delta_since_entry=delta_since_entry,
             evidence_count=ev_count,
         )
 
