@@ -22,7 +22,13 @@ from typing import Any, Dict, List
 import structlog
 
 from agents.state import AgentMessage, DueDiligenceState
-from mcp.server import get_client
+import importlib.util
+from pathlib import Path
+_server_path = Path(__file__).parent.parent / "mcp" / "server.py"
+_spec = importlib.util.spec_from_file_location("pe_mcp_server", _server_path)
+_mcp_server = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_mcp_server)
+get_client = _mcp_server.get_client
 
 logger = structlog.get_logger()
 
