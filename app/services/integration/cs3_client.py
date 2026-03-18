@@ -43,7 +43,7 @@ class CompanyAssessment:
     dimension_scores:     Dict[Dimension, DimensionScore]
     talent_concentration: float
     position_factor:      float
-
+    evidence_count:       float
 
 class CS3Client:
 
