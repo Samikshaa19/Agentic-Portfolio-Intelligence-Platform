@@ -1,0 +1,580 @@
+"""
+mcp/server.py
+
+MCP (Model Context Protocol) server for the PE Org-AI-R platform.
+
+Exposes portfolio data, scoring, evidence, and justification as MCP tools
+so that AI agents (LangGraph specialists) can call them in structured workflows.
+
+Tasks covered:
+    9.2  MCP Server Core  — 6 tools wrapping PortfolioDataService (12 pts)
+    9.3  Resources & Prompts — rubric resource + 4 prompt templates (8 pts)
+
+Usage (standalone, for testing):
+    poetry run python -m mcp.server
+
+Usage (from agents):
+    from mcp.server import mcp          # FastMCP instance
+    from mcp.server import get_client   # async context-manager client
+
+Dependencies (add to pyproject.toml):
+    mcp = ">=1.0"
+    fastmcp = ">=2.0"
+"""
+
+import json
+import textwrap
+from typing import Any, AsyncIterator, Dict, List, Optional
+
+import structlog
+from fastmcp import FastMCP
+from fastmcp.client import Client as MCPClient
+
+from app.services.integration.portfolio_data_service import (
+    PortfolioDataService,
+    get_portfolio_data_service,
+)
+
+logger = structlog.get_logger()
+
+# ── MCP server instance ────────────────────────────────────────────────────────
+mcp = FastMCP(
+    name="pe-org-air",
+    description=(
+        "Private-equity Org-AI-R platform. "
+        "Exposes portfolio scoring, evidence, and justification data "
+        "for AI-driven due-diligence agents."
+    ),
+)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Task 9.2 — MCP Tools (6 tools wrapping PortfolioDataService)
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def _svc() -> PortfolioDataService:
+    """Return the singleton PortfolioDataService."""
+    return get_portfolio_data_service()
+
+
+@mcp.tool()
+async def get_portfolio(fund_id: str = "default") -> Dict[str, Any]:
+    """
+    Return a summary view of every company in the portfolio.
+
+    Each entry contains: ticker, name, sector, org_air, vr_score, hr_score,
+    synergy_score, dimension_scores, confidence_interval, delta_since_entry,
+    evidence_count.
+
+    Use this as the starting point for portfolio-level analysis or to decide
+    which company to examine more closely.
+
+    Args:
+        fund_id: Portfolio / fund identifier. Defaults to "default".
+
+    Returns:
+        {"companies": [...], "total": int}
+    """
+    logger.info("mcp_tool_get_portfolio", fund_id=fund_id)
+    views = await _svc().get_portfolio_view(fund_id=fund_id)
+    companies = [
+        {
+            "company_id":         v.company_id,
+            "ticker":             v.ticker,
+            "name":               v.name,
+            "sector":             v.sector,
+            "org_air":            round(v.org_air, 2),
+            "vr_score":           round(v.vr_score, 2),
+            "hr_score":           round(v.hr_score, 2),
+            "synergy_score":      round(v.synergy_score, 2),
+            "dimension_scores":   {k: round(s, 2) for k, s in v.dimension_scores.items()},
+            "confidence_interval": [round(v.confidence_interval[0], 2),
+                                    round(v.confidence_interval[1], 2)],
+            "entry_org_air":      round(v.entry_org_air, 2),
+            "delta_since_entry":  round(v.delta_since_entry, 2),
+            "evidence_count":     v.evidence_count,
+        }
+        for v in views
+    ]
+    logger.info("mcp_tool_get_portfolio_complete", count=len(companies))
+    return {"companies": companies, "total": len(companies)}
+
+
+@mcp.tool()
+async def get_company(ticker: str) -> Dict[str, Any]:
+    """
+    Return the full view for a single portfolio company by ticker symbol.
+
+    Includes all scores (Org-AI-R, V^R, H^R, synergy), every dimension score,
+    confidence interval, and evidence count.
+
+    Use this when you need detailed data on one company before writing
+    an assessment or investment memo.
+
+    Args:
+        ticker: Stock ticker, e.g. "NVDA", "MSFT", "JPM".
+
+    Returns:
+        Full PortfolioCompanyView dict, or {"error": "not_found"} if unknown.
+    """
+    logger.info("mcp_tool_get_company", ticker=ticker)
+    view = await _svc().get_company_view(ticker)
+    if view is None:
+        logger.warning("mcp_tool_get_company_not_found", ticker=ticker)
+        return {"error": "not_found", "ticker": ticker}
+    result = {
+        "company_id":         view.company_id,
+        "ticker":             view.ticker,
+        "name":               view.name,
+        "sector":             view.sector,
+        "org_air":            round(view.org_air, 2),
+        "vr_score":           round(view.vr_score, 2),
+        "hr_score":           round(view.hr_score, 2),
+        "synergy_score":      round(view.synergy_score, 2),
+        "dimension_scores":   {k: round(s, 2) for k, s in view.dimension_scores.items()},
+        "confidence_interval": [round(view.confidence_interval[0], 2),
+                                 round(view.confidence_interval[1], 2)],
+        "entry_org_air":      round(view.entry_org_air, 2),
+        "delta_since_entry":  round(view.delta_since_entry, 2),
+        "evidence_count":     view.evidence_count,
+    }
+    logger.info("mcp_tool_get_company_complete", ticker=ticker, org_air=result["org_air"])
+    return result
+
+
+@mcp.tool()
+async def get_assessment(ticker: str) -> Dict[str, Any]:
+    """
+    Return the raw CS3 assessment for a company.
+
+    Includes the full Org-AI-R score breakdown: weighted dimension scores,
+    V^R formula components, H^R components, synergy score, confidence interval,
+    and position factor (entry score).
+
+    Use this when specialist agents need the authoritative scoring output
+    to reason about investment risk or upside.
+
+    Args:
+        ticker: Stock ticker, e.g. "NVDA".
+
+    Returns:
+        Raw assessment dict, or {"error": "not_found"}.
+    """
+    logger.info("mcp_tool_get_assessment", ticker=ticker)
+    assessment = await _svc().get_assessment(ticker)
+    if assessment is None:
+        return {"error": "not_found", "ticker": ticker}
+
+    dim_scores = {
+        d.value: {
+            "score": round(float(s.score), 2),
+        }
+        for d, s in assessment.dimension_scores.items()
+    }
+
+    result = {
+        "ticker":             ticker,
+        "org_air_score":      round(float(assessment.org_air_score), 2),
+        "vr_score":           round(float(assessment.vr_score), 2),
+        "hr_score":           round(float(assessment.hr_score), 2),
+        "synergy_score":      round(float(assessment.synergy_score), 2),
+        "dimension_scores":   dim_scores,
+        "confidence_interval": list(assessment.confidence_interval)
+                                if assessment.confidence_interval else [0.0, 0.0],
+        "position_factor":    round(float(assessment.position_factor), 2)
+                                if hasattr(assessment, "position_factor") else None,
+        "evidence_count":     assessment.evidence_count
+                                if hasattr(assessment, "evidence_count") else None,
+    }
+    logger.info("mcp_tool_get_assessment_complete", ticker=ticker,
+                org_air=result["org_air_score"])
+    return result
+
+
+@mcp.tool()
+async def get_evidence(
+    ticker: str,
+    dimension: str = "all",
+    limit: int = 10,
+) -> Dict[str, Any]:
+    """
+    Fetch evidence items (signals) for a company from CS2.
+
+    Evidence includes job postings, patents, SEC filings, Glassdoor reviews,
+    and web signals. You can filter to a specific scoring dimension or source type.
+
+    Use this when an agent needs to ground its reasoning in raw evidence
+    before scoring or writing justifications.
+
+    Args:
+        ticker:    Stock ticker, e.g. "NVDA".
+        dimension: One of the 7 Dimension values, a SignalCategory value,
+                   or "all" for no filter. Examples: "talent", "ai_governance",
+                   "technology_hiring".
+        limit:     Maximum number of evidence items to return (default 10).
+
+    Returns:
+        {"ticker": str, "dimension": str, "count": int, "items": [...]}
+    """
+    logger.info("mcp_tool_get_evidence", ticker=ticker, dimension=dimension, limit=limit)
+    items = await _svc().get_evidence(ticker, dimension=dimension, limit=limit)
+    serialised = [
+        {
+            "signal_id":       str(e.signal_id) if hasattr(e, "signal_id") else None,
+            "source_type":     e.source_type.value if hasattr(e, "source_type") else None,
+            "signal_category": e.signal_category.value if hasattr(e, "signal_category") else None,
+            "content":         e.content[:500] if hasattr(e, "content") else str(e),
+            "collected_at":    str(e.collected_at) if hasattr(e, "collected_at") else None,
+        }
+        for e in items
+    ]
+    logger.info("mcp_tool_get_evidence_complete", ticker=ticker, returned=len(serialised))
+    return {
+        "ticker":    ticker,
+        "dimension": dimension,
+        "count":     len(serialised),
+        "items":     serialised,
+    }
+
+
+@mcp.tool()
+async def get_justification(ticker: str, dimension: str) -> Dict[str, Any]:
+    """
+    Generate a CS4 RAG-powered score justification for one dimension.
+
+    Returns a narrative summary, cited evidence chunks, identified gaps,
+    and an overall evidence-strength rating.
+
+    Use this when an agent needs to explain *why* a company scored a
+    particular level on a dimension — for memos, IC packets, or HITL review.
+
+    Args:
+        ticker:    Stock ticker, e.g. "NVDA".
+        dimension: One of: data_infrastructure, ai_governance, technology_stack,
+                   talent, leadership, use_case_portfolio, culture.
+
+    Returns:
+        Justification dict with summary, cited_evidence, gaps, evidence_strength.
+        Returns {"error": ...} if the company or dimension is not found.
+    """
+    logger.info("mcp_tool_get_justification", ticker=ticker, dimension=dimension)
+    j = await _svc().get_justification(ticker, dimension)
+    if j is None:
+        return {"error": "not_found", "ticker": ticker, "dimension": dimension}
+    result = {
+        "company_id":       j.company_id,
+        "dimension":        j.dimension,
+        "score":            round(j.score, 2),
+        "level":            j.level,
+        "level_name":       j.level_name,
+        "summary":          j.summary,
+        "cited_evidence":   j.cited_evidence,
+        "gaps":             j.gaps,
+        "evidence_strength": j.evidence_strength,
+    }
+    logger.info("mcp_tool_get_justification_complete", ticker=ticker,
+                dimension=dimension, level=j.level_name)
+    return result
+
+
+@mcp.tool()
+async def get_dimension_scores(ticker: str) -> Dict[str, Any]:
+    """
+    Return a flat dictionary of all 7 dimension scores for a company.
+
+    Dimensions: data_infrastructure, ai_governance, technology_stack,
+    talent, leadership, use_case_portfolio, culture.
+
+    Use this for quick score comparisons or to identify the weakest
+    dimension before recommending value-creation initiatives.
+
+    Args:
+        ticker: Stock ticker, e.g. "NVDA".
+
+    Returns:
+        {"ticker": str, "scores": {dimension: score, ...}}
+    """
+    logger.info("mcp_tool_get_dimension_scores", ticker=ticker)
+    scores = await _svc().get_dimension_scores(ticker)
+    result = {
+        "ticker": ticker,
+        "scores": {k: round(v, 2) for k, v in scores.items()},
+    }
+    logger.info("mcp_tool_get_dimension_scores_complete", ticker=ticker,
+                dimensions=len(scores))
+    return result
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Task 9.3 — MCP Resources (rubric reference data)
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Full rubric definitions — agents use this to understand scoring criteria
+_RUBRIC: Dict[str, Any] = {
+    "scoring_scale": {
+        "description": "Org-AI-R uses a 0–100 continuous scale built from 7 weighted dimensions.",
+        "levels": {
+            5: {"label": "Excellent", "range": "80–100"},
+            4: {"label": "Good",      "range": "60–79"},
+            3: {"label": "Adequate",  "range": "40–59"},
+            2: {"label": "Developing","range": "20–39"},
+            1: {"label": "Nascent",   "range": "0–19"},
+        },
+    },
+    "dimensions": {
+        "data_infrastructure": {
+            "description": "Quality, completeness, and governance of data pipelines and storage.",
+            "weight_note": "Higher weight in tech-intensive sectors.",
+            "signals": ["data lake maturity", "real-time pipelines", "data quality tooling",
+                        "MLOps platform", "feature stores"],
+        },
+        "ai_governance": {
+            "description": "Policies, accountability structures, and risk controls around AI use.",
+            "signals": ["AI ethics board", "model risk management", "bias auditing",
+                        "explainability tooling", "regulatory compliance"],
+        },
+        "technology_stack": {
+            "description": "Modernity and scalability of core technology infrastructure.",
+            "signals": ["cloud adoption", "microservices", "CI/CD maturity",
+                        "open-source contribution", "API-first architecture"],
+        },
+        "talent": {
+            "description": "Depth, seniority, and retention of AI/ML talent.",
+            "signals": ["ML engineer headcount", "PhD ratio", "AI leadership hires",
+                        "Glassdoor AI culture rating", "job posting growth"],
+        },
+        "leadership": {
+            "description": "Executive commitment to and experience with AI transformation.",
+            "signals": ["CTO/CAIO background", "board AI expertise", "AI in earnings calls",
+                        "AI budget allocation signals"],
+        },
+        "use_case_portfolio": {
+            "description": "Breadth and revenue impact of production AI use cases.",
+            "signals": ["production models in use", "AI revenue attribution",
+                        "patent filings", "AI product launches"],
+        },
+        "culture": {
+            "description": "Organisational readiness and employee attitude toward AI adoption.",
+            "signals": ["data-driven decision culture", "experimentation rate",
+                        "AI training programmes", "Glassdoor innovation score"],
+        },
+    },
+    "composite_formula": {
+        "org_air": "Weighted mean of 7 dimension scores × V^R × H^R × synergy adjustments",
+        "vr":      "D̄_w × (1 - 0.25×CV) × (1 - 0.15×max(0, TC-0.25))",
+        "hr":      "Holistic readiness incorporating leadership and culture dimensions",
+    },
+}
+
+
+@mcp.resource("resource://rubric")
+async def rubric_resource() -> str:
+    """
+    Org-AI-R scoring rubric — dimension definitions, weight guidance,
+    scoring levels, and composite formula reference.
+
+    Agents should load this resource before scoring or justifying any dimension
+    to ensure their reasoning matches the rubric criteria.
+    """
+    return json.dumps(_rubric, indent=2)
+
+
+@mcp.resource("resource://dimensions")
+async def dimensions_resource() -> str:
+    """
+    List of the 7 Org-AI-R dimensions with their string enum values.
+
+    Use this to validate dimension names before calling get_justification
+    or get_evidence with a dimension filter.
+    """
+    dims = {
+        "dimensions": [
+            "data_infrastructure",
+            "ai_governance",
+            "technology_stack",
+            "talent",
+            "leadership",
+            "use_case_portfolio",
+            "culture",
+        ],
+        "note": "Pass these exact strings to dimension-aware tools.",
+    }
+    return json.dumps(dims, indent=2)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Task 9.3 — MCP Prompts (reusable prompt templates for agents)
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+@mcp.prompt()
+async def due_diligence_prompt(ticker: str, assessment_type: str = "full") -> str:
+    """
+    Master prompt for a full or screening due-diligence run on a company.
+
+    Instructs the agent to: gather SEC data, retrieve scores, justify each
+    dimension, and (for full assessments) produce a value-creation plan.
+
+    Args:
+        ticker:          Company ticker symbol.
+        assessment_type: "full" or "screening".
+    """
+    screening_note = (
+        "This is a SCREENING assessment — skip the value-creation plan step."
+        if assessment_type == "screening"
+        else "This is a FULL assessment — include a value-creation plan."
+    )
+    return textwrap.dedent(f"""
+        You are a private-equity AI analyst running a due-diligence assessment
+        for {ticker}.
+
+        {screening_note}
+
+        Follow these steps in order:
+        1. Call get_company(ticker="{ticker}") to load baseline scores.
+        2. Call get_assessment(ticker="{ticker}") for the detailed CS3 breakdown.
+        3. Call get_evidence(ticker="{ticker}", dimension="all") to gather raw signals.
+        4. For each of the 7 dimensions, call get_justification(ticker="{ticker}",
+           dimension=<dim>) to build evidence-backed narratives.
+        5. Identify the 3 lowest-scoring dimensions as priority improvement areas.
+        6. {"Produce a value-creation plan targeting those 3 dimensions." if assessment_type == "full" else "Summarise findings in a screening memo (no value-creation plan)."}
+        7. Flag requires_approval=True if org_air > 85 (high-conviction deal).
+
+        Always cite specific evidence items when making claims.
+        Output structured JSON at every step so the supervisor can route correctly.
+    """).strip()
+
+
+@mcp.prompt()
+async def sec_analysis_prompt(ticker: str) -> str:
+    """
+    Prompt for the SEC specialist agent.
+
+    Instructs the agent to retrieve evidence from SEC filings (Items 1, 1A, 7)
+    and extract AI-readiness signals relevant to the Org-AI-R rubric.
+
+    Args:
+        ticker: Company ticker symbol.
+    """
+    return textwrap.dedent(f"""
+        You are a SEC filing analyst for {ticker}.
+
+        Steps:
+        1. Call get_evidence(ticker="{ticker}", dimension="sec_item_1_business")
+        2. Call get_evidence(ticker="{ticker}", dimension="sec_item_1a_risk_factors")
+        3. Call get_evidence(ticker="{ticker}", dimension="sec_item_7_mda")
+        4. Identify AI-related disclosures: technology investments, risk factors,
+           management commentary on digital transformation.
+        5. Map each finding to the relevant Org-AI-R dimension (data_infrastructure,
+           ai_governance, leadership, use_case_portfolio).
+        6. Return a structured dict:
+           {{
+             "findings": [
+               {{"dimension": str, "source": str, "signal": str, "sentiment": str}},
+               ...
+             ],
+             "risk_flags": [...],
+             "ai_mentions_count": int
+           }}
+    """).strip()
+
+
+@mcp.prompt()
+async def scoring_prompt(ticker: str) -> str:
+    """
+    Prompt for the scoring specialist agent.
+
+    Instructs the agent to load the rubric, retrieve dimension scores,
+    and produce a validated scoring summary with confidence assessment.
+
+    Args:
+        ticker: Company ticker symbol.
+    """
+    return textwrap.dedent(f"""
+        You are a scoring analyst for {ticker}.
+
+        Steps:
+        1. Load the rubric: read resource "resource://rubric" for scoring criteria.
+        2. Call get_dimension_scores(ticker="{ticker}") for the flat score dict.
+        3. Call get_assessment(ticker="{ticker}") for V^R, H^R, and CI details.
+        4. For any dimension scoring < 40 (Developing/Nascent), note it as a gap.
+        5. Return a structured dict:
+           {{
+             "org_air":           float,
+             "vr_score":          float,
+             "hr_score":          float,
+             "dimension_scores":  {{dim: score, ...}},
+             "confidence_interval": [lower, upper],
+             "gaps":              [dim, ...],
+             "score_rationale":   str
+           }}
+    """).strip()
+
+
+@mcp.prompt()
+async def value_creation_prompt(ticker: str, gap_dimensions: List[str]) -> str:
+    """
+    Prompt for the value-creation specialist agent.
+
+    Instructs the agent to produce a 100-day plan targeting the weakest
+    dimensions, with concrete initiatives and expected score impact.
+
+    Args:
+        ticker:           Company ticker symbol.
+        gap_dimensions:   List of dimension names to prioritise.
+    """
+    dims_str = ", ".join(gap_dimensions) if gap_dimensions else "the lowest-scoring dimensions"
+    return textwrap.dedent(f"""
+        You are a value-creation strategist for {ticker}.
+
+        Priority dimensions to improve: {dims_str}
+
+        For each priority dimension:
+        1. Call get_justification(ticker="{ticker}", dimension=<dim>) to understand
+           the current evidence base and identified gaps.
+        2. Propose 2–3 concrete 100-day initiatives that would address the gaps.
+        3. Estimate the expected score uplift (e.g. "+8–12 points on talent").
+        4. Identify any quick wins achievable within 30 days.
+
+        Return a structured dict:
+        {{
+          "gap_analysis": {{dim: {{"current_score": float, "gaps": [...]}}, ...}},
+          "initiatives":  [
+            {{
+              "dimension":       str,
+              "initiative":      str,
+              "timeline_days":   int,
+              "expected_uplift": str,
+              "owner":           str
+            }},
+            ...
+          ],
+          "quick_wins": [str, ...]
+        }}
+    """).strip()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Client helper — used by agents/specialists.py to call this server
+# ─────────────────────────────────────────────────────────────────────────────
+
+def get_client() -> MCPClient:
+    """
+    Return an MCPClient connected to this server (in-process transport).
+
+    Usage in agents:
+        async with get_client() as client:
+            result = await client.call_tool("get_company", {"ticker": "NVDA"})
+    """
+    return MCPClient(mcp)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Entrypoint — run as stdio MCP server for Claude Desktop / MCP Inspector
+# ─────────────────────────────────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    import asyncio
+    logger.info("mcp_server_starting", name=mcp.name)
+    mcp.run()
