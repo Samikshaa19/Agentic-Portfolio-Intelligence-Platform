@@ -12,10 +12,11 @@ router = APIRouter(tags=["Companies"])
 @router.post(
     "/companies",
     response_model=CompanyResponse,
-    status_code=status.HTTP_201_CREATED  
+    status_code=status.HTTP_201_CREATED
 )
 def create_company(payload: CompanyCreate):
-    return company_service.create_company(payload)
+    result = company_service.create_company(payload)
+    return result
 
 
 @router.get(

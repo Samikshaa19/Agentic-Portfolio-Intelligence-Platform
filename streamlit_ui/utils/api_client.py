@@ -29,6 +29,16 @@ class APIClient:
         except requests.exceptions.RequestException as e:
             st.error(f"Connection Error: {str(e)}")
             return {}
+    # def _handle_response(self, response: requests.Response) -> Dict[str, Any]:
+    #     try:
+    #         response.raise_for_status()
+    #         return response.json()
+    #     except requests.exceptions.HTTPError as e:
+    #         st.error(f"API Error ({response.status_code}): {response.text}")
+    #         return {}
+    #     except requests.exceptions.RequestException as e:
+    #         st.error(f"Connection Error: {str(e)}")
+    #         return {}
     
     def health_check(self) -> Dict[str, Any]:
         """Check API health status"""
@@ -52,16 +62,35 @@ class APIClient:
         response = requests.get(f"{self.base_url}/companies/{company_id}", timeout=120)
         return self._handle_response(response)
     
-    def create_company(self, name: str, ticker: str, industry_id: str, position_factor: float = 0.0) -> Dict[str, Any]:
+    def create_company(self, name: str, ticker: str, industry_id: str, position_factor: float = 0.0, leadership_url: str = None) -> Dict[str, Any]:
         """Create a new company"""
+        # CRITICAL FIX: Convert empty string to None
+        # if leadership_url is not None and isinstance(leadership_url, str) and leadership_url.strip() == "":
+        #     leadership_url = None
+
         data = {
             "name": name,
             "ticker": ticker,
             "industry_id": industry_id,
-            "position_factor": position_factor
+            "position_factor": position_factor,
+            "leadership_url": leadership_url
         }
+        print(f"\n{'='*60}")
+        print(f"API CLIENT - create_company()")
+        print(f"  name: {name}")
+        print(f"  ticker: {ticker}")
+        print(f"  leadership_url RECEIVED: '{leadership_url}'")
+        print(f"  leadership_url IN JSON: {data['leadership_url']}")
+        print(f"  Posting to: {self.base_url}/companies")
+        print(f"{'='*60}\n")
+
         response = requests.post(f"{self.base_url}/companies", json=data, timeout=120)
-        return self._handle_response(response)
+        result = self._handle_response(response)
+
+        if result:
+            print(f"API RESPONSE leadership_url: '{result.get('leadership_url')}'")
+
+        return result
     
     def get_industries(self, page: int = 1, page_size: int = 100) -> Dict[str, Any]:
         """Get all industries"""
@@ -135,10 +164,11 @@ class APIClient:
         return None
     
     def get_or_create_company(
-        self, 
-        ticker: str, 
-        name: str, 
-        sector: str = "Manufacturing"
+        self,
+        ticker: str,
+        name: str,
+        sector: str = "Manufacturing",
+        leadership_url: str = None
     ) -> Optional[str]:
         """Get existing company or create new one, returns company_id"""
         # Try to find existing company
@@ -167,7 +197,8 @@ class APIClient:
             name=name,
             ticker=ticker,
             industry_id=industry_id,
-            position_factor=0.0
+            position_factor=0.0,
+            leadership_url=leadership_url
         )
         
         if result and "id" in result:
@@ -303,10 +334,29 @@ class APIClient:
         )
         return self._handle_response(response)
 
-    def update_company(self, company_id: str, name: str, ticker: str, industry_id: str, position_factor: float) -> Dict[str, Any]:
-        data = {"name": name, "ticker": ticker, "industry_id": industry_id, "position_factor": position_factor}
+    def update_company(self, company_id: str, name: str, ticker: str, industry_id: str, position_factor: float, leadership_url: str = None) -> Dict[str, Any]:
+        # CRITICAL FIX: Convert empty string to None
+        if leadership_url is not None and isinstance(leadership_url, str) and leadership_url.strip() == "":
+            leadership_url = None
+
+        data = {
+            "name": name,
+            "ticker": ticker,
+            "industry_id": industry_id,
+            "position_factor": position_factor,
+            "leadership_url": leadership_url
+        }
+
+        print(f"\nAPI CLIENT - update_company({company_id})")
+        print(f"  leadership_url: '{leadership_url}'")
+
         response = requests.put(f"{self.base_url}/companies/{company_id}", json=data, timeout=120)
-        return self._handle_response(response)
+        result = self._handle_response(response)
+
+        if result:
+            print(f"  Updated leadership_url: '{result.get('leadership_url')}'")
+
+        return result
 
     def delete_company(self, company_id: str) -> bool:
         response = requests.delete(f"{self.base_url}/companies/{company_id}", timeout=120)
