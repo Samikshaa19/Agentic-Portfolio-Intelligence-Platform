@@ -29,8 +29,9 @@ page_header("PE Org-AI-R Platform", "Private Equity AI Readiness Assessment & In
 DEFAULT_API_BASE = os.getenv("API_BASE_URL", "http://127.0.0.1:8000/api/v1")
 
 # Initialize session state
-if "api_base" not in st.session_state:
-    st.session_state.api_base = DEFAULT_API_BASE
+# if "api_base" not in st.session_state:
+#     st.session_state.api_base = DEFAULT_API_BASE
+st.session_state.api_base = DEFAULT_API_BASE
 
 # Initialize API client
 api = APIClient()

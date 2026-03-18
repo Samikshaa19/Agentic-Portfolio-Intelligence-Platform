@@ -41,9 +41,9 @@ def create_company(payload: CompanyCreate) -> CompanyResponse:
     sql = f"""
         INSERT INTO {COMPANIES_TABLE} (
             id, name, ticker, industry_id, position_factor,
-            is_deleted, created_at, updated_at
+            is_deleted, created_at, updated_at , leadership_url
         )
-        VALUES (%s, %s, %s, %s, %s, FALSE, %s, %s)
+        VALUES (%s, %s, %s, %s, %s, FALSE, %s, %s, %s)
     """
 
     conn = None
@@ -75,6 +75,7 @@ def create_company(payload: CompanyCreate) -> CompanyResponse:
                 payload.position_factor,
                 now,
                 now,
+                payload.leadership_url,
             ),
         )
         conn.commit()
@@ -100,8 +101,91 @@ def create_company(payload: CompanyCreate) -> CompanyResponse:
         position_factor=payload.position_factor,
         created_at=now,
         updated_at=now,
+        leadership_url=payload.leadership_url,
     )
+# def create_company(payload: CompanyCreate) -> CompanyResponse:
+#     """
+#     Create a new company with optional leadership_url.
+    
+#     CHANGE: Now handles leadership_url field.
+#     """
+#     company_id = str(uuid4())
+#     now = datetime.now(timezone.utc)
+#     print("Before Insert - leadership_url:", payload.leadership_url)
+#     # UPDATED: Added leadership_url to INSERT (MUST match actual table column order!)
+#     sql = f"""
+#         INSERT INTO {COMPANIES_TABLE} (
+#             id, name, ticker, industry_id, position_factor, created_at, updated_at, leadership_url
+#         )
+#         VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+#     """
+ 
+#     conn = None
+#     cur = None
+#     try:
+#         conn = snowflake.get_connection()
+#         cur = conn.cursor()
+ 
+#         _ensure_industry_exists(cur, payload.industry_id)
+ 
+#         # Check if ticker already exists
+#         cur.execute(
+#             f"SELECT 1 FROM {COMPANIES_TABLE} WHERE ticker = %s AND is_deleted = FALSE",
+#             (payload.ticker,),
+#         )
+#         if cur.fetchone():
+#             raise HTTPException(
+#                 status_code=status.HTTP_409_CONFLICT,
+#                 detail=f"Company with ticker '{payload.ticker}' already exists",
+#             )
+ 
+#         # DEBUG: Log the exact value being inserted
+#         import logging
+#         logging.basicConfig(level=logging.INFO)
+#         logger = logging.getLogger(__name__)
+#         logger.info(f"INSERTING: leadership_url = '{payload.leadership_url}' (type: {type(payload.leadership_url)})")
 
+#         cur.execute(
+#             sql,
+#             (
+#                 company_id,
+#                 payload.name,
+#                 payload.ticker,
+#                 str(payload.industry_id),
+#                 payload.position_factor,
+#                 now,
+#                 now,
+#                 payload.leadership_url,
+#             ),
+#         )
+#         conn.commit()
+#         logger.info(f"INSERT committed")
+ 
+#     except HTTPException:
+#         raise
+#     except Exception as e:
+#         raise HTTPException(
+#             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+#             detail=f"Failed to create company: {str(e)}",
+#         )
+#     finally:
+#         if cur:
+#             cur.close()
+#         if conn:
+#             conn.close()
+ 
+#     # UPDATED: Added leadership_url to response
+#     return CompanyResponse(
+#         id=UUID(company_id),
+#         name=payload.name,
+#         ticker=payload.ticker,
+#         industry_id=payload.industry_id,
+#         position_factor=payload.position_factor,
+#         leadership_url=payload.leadership_url,  # NEW field
+#         created_at=now,
+#         updated_at=now,
+#     )
+ 
 
 def get_company_by_id(company_id: UUID) -> CompanyResponse:
     cache_key = f"company:{company_id}"
@@ -110,7 +194,7 @@ def get_company_by_id(company_id: UUID) -> CompanyResponse:
         return cached_company
 
     sql = f"""
-        SELECT id, name, ticker, industry_id, position_factor,
+        SELECT id, name, ticker, industry_id, position_factor,leadership_url,
                created_at, updated_at
         FROM {COMPANIES_TABLE}
         WHERE id = %s AND is_deleted = FALSE
@@ -146,8 +230,9 @@ def get_company_by_id(company_id: UUID) -> CompanyResponse:
         ticker=row[2],
         industry_id=UUID(row[3]),
         position_factor=row[4],
-        created_at=row[5],
-        updated_at=row[6],
+        leadership_url=row[5],  
+        created_at=row[6],
+        updated_at=row[7],
     )
 
     cache.set(cache_key, company, ttl_seconds=300)
@@ -175,7 +260,7 @@ def list_companies(
     """
 
     data_sql = f"""
-        SELECT id, name, ticker, industry_id, position_factor,
+        SELECT id, name, ticker, industry_id, position_factor, leadership_url,
                created_at, updated_at
         FROM {COMPANIES_TABLE}
         {base_where}
@@ -213,8 +298,9 @@ def list_companies(
             ticker=r[2],
             industry_id=UUID(r[3]),
             position_factor=r[4],
-            created_at=r[5],
-            updated_at=r[6],
+            leadership_url=r[5],
+            created_at=r[6],
+            updated_at=r[7],
         )
         for r in rows
     ]
@@ -230,18 +316,67 @@ def list_companies(
     }
 
 
-def update_company(company_id: UUID, payload: CompanyCreate) -> CompanyResponse:
-    now = datetime.now(timezone.utc)
+# def update_company(company_id: UUID, payload: CompanyCreate) -> CompanyResponse:
+#     now = datetime.now(timezone.utc)
 
-    sql = f"""
-        UPDATE {COMPANIES_TABLE}
-        SET name = %s,
-            ticker = %s,
-            industry_id = %s,
-            position_factor = %s,
-            updated_at = %s
-        WHERE id = %s AND is_deleted = FALSE
+#     sql = f"""
+#         UPDATE {COMPANIES_TABLE}
+#         SET name = %s,
+#             ticker = %s,
+#             industry_id = %s,
+#             position_factor = %s,
+#             updated_at = %s
+#         WHERE id = %s AND is_deleted = FALSE
+#     """
+
+#     conn = None
+#     cur = None
+#     try:
+#         conn = snowflake.get_connection()
+#         cur = conn.cursor()
+
+#         _ensure_industry_exists(cur, payload.industry_id)
+
+#         cur.execute(
+#             sql,
+#             (
+#                 payload.name,
+#                 payload.ticker,
+#                 str(payload.industry_id),
+#                 payload.position_factor,
+#                 now,
+#                 str(company_id),
+#             ),
+#         )
+#         if cur.rowcount == 0:
+#             raise HTTPException(
+#                 status_code=status.HTTP_404_NOT_FOUND,
+#                 detail="Company not found",
+#             )
+#         conn.commit()
+
+#     except HTTPException:
+#         raise
+#     except Exception as e:
+#         raise HTTPException(
+#             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+#             detail=f"Failed to update company: {str(e)}",
+#         )
+#     finally:
+#         if cur:
+#             cur.close()
+#         if conn:
+#             conn.close()
+
+#     cache.delete(f"company:{company_id}")
+#     return get_company_by_id(company_id)
+def update_company(company_id: UUID, payload: CompanyCreate) -> CompanyResponse:
     """
+    Update company including leadership_url.
+
+    CHANGE: Now updates leadership_url field.
+    """
+    now = datetime.now(timezone.utc)
 
     conn = None
     cur = None
@@ -251,6 +386,29 @@ def update_company(company_id: UUID, payload: CompanyCreate) -> CompanyResponse:
 
         _ensure_industry_exists(cur, payload.industry_id)
 
+        # FIXED: Check existence explicitly (rowcount unreliable in Snowflake)
+        cur.execute(
+            f"SELECT 1 FROM {COMPANIES_TABLE} WHERE id = %s AND is_deleted = FALSE",
+            (str(company_id),)
+        )
+        if not cur.fetchone():
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Company not found",
+            )
+
+        # UPDATED: Added leadership_url to UPDATE
+        sql = f"""
+            UPDATE {COMPANIES_TABLE}
+            SET name = %s,
+                ticker = %s,
+                industry_id = %s,
+                position_factor = %s,
+                leadership_url = %s,
+                updated_at = %s
+            WHERE id = %s AND is_deleted = FALSE
+        """
+
         cur.execute(
             sql,
             (
@@ -258,17 +416,21 @@ def update_company(company_id: UUID, payload: CompanyCreate) -> CompanyResponse:
                 payload.ticker,
                 str(payload.industry_id),
                 payload.position_factor,
+                payload.leadership_url,
                 now,
                 str(company_id),
             ),
         )
-        if cur.rowcount == 0:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Company not found",
-            )
-        conn.commit()
 
+        conn.commit()
+ 
+        # Invalidate cache
+        cache_key = f"company:{company_id}"
+        cache.delete(cache_key)
+ 
+        # Return updated company
+        return get_company_by_id(company_id)
+ 
     except HTTPException:
         raise
     except Exception as e:
@@ -281,10 +443,6 @@ def update_company(company_id: UUID, payload: CompanyCreate) -> CompanyResponse:
             cur.close()
         if conn:
             conn.close()
-
-    cache.delete(f"company:{company_id}")
-    return get_company_by_id(company_id)
-
 
 def delete_company(company_id: UUID) -> None:
     sql = f"""

@@ -226,19 +226,31 @@ async def collect_leadership_signals(
     company_name: str = Query(...),
     background_tasks: BackgroundTasks = None,
 ):
-    
+
     import time
     start_time = time.time()
 
     logger.info("Leadership collection started", ticker=ticker, company=company_name)
 
     try:
+        # Fetch company to get leadership_url
+        from app.services import company_service
+        company = company_service.get_company_by_id(company_id)
+        leadership_url = company.leadership_url
+
+        logger.info(
+            "Company fetched",
+            ticker=ticker,
+            has_leadership_url=leadership_url is not None
+        )
+
         collector = LeadershipSignalCollector()
 
         signal = await collector.analyze_company_leadership(
             company_id=company_id,
             ticker=ticker,
-            company_name=company_name
+            company_name=company_name,
+            leadership_url=leadership_url
         )
 
         stored_signal = signal_service.store_signal(signal)
