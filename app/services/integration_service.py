@@ -36,6 +36,7 @@ from app.pipelines.board_analyzer import BoardCompositionAnalyzer
 from app.services.evidence_counter import get_total_evidence_count, get_evidence_breakdown
 from app.config import get_settings
 from app.services.snowflake import get_connection
+from app.services.tracking.history_tracker import AssessmentSnapshot, get_history_tracker
 
 logger = structlog.get_logger()
 
@@ -372,6 +373,32 @@ class ScoringIntegrationService:
 
         # Step 13: Persist
         self._persist_assessment(result)
+
+        # Step 14: Store assessment history snapshot
+        try:
+            tracker = get_history_tracker()
+            snapshot = AssessmentSnapshot(
+                company_id=company_id,
+                company_name=company["name"],
+                overall_score=float(final_score),
+                dimension_scores=dimension_scores,
+                fund_id="default",
+                notes=f"Org-AI-R recalculation for {ticker}",
+            )
+            import asyncio
+            asyncio.create_task(tracker.store_snapshot(snapshot))
+            logger.info(
+                "assessment_history_tracked",
+                ticker=ticker,
+                company_id=company_id,
+                score=float(final_score),
+            )
+        except Exception as e:
+            logger.warning(
+                "assessment_history_tracking_failed",
+                ticker=ticker,
+                error=str(e),
+            )
 
         logger.info(
             "score_company_completed",
