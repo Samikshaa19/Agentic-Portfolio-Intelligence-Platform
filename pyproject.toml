@@ -51,6 +51,9 @@ dependencies = [
     "sse-starlette (>=3.3.2,<4.0.0)",
     "langgraph (>=1.1.2,<2.0.0)",
     "langchain-openai (>=1.1.11,<2.0.0)",
+    "mcp (>=1.0)",
+    "fastmcp(>=2.0)",
+    "prometheus-client (>=0.20)"
 ]
 
 [tool.poetry]

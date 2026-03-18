@@ -49,7 +49,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, StateGraph
 
 from agents.state import DueDiligenceState
-
+from observability.metrics import track_agent
 # ── Agent objects from Task 10.2 (Member A) ───────────────────────────────────
 # These are imported at module level so the graph is wired once at startup.
 # Member A must create agents/specialists.py exposing these four objects.
@@ -114,33 +114,25 @@ async def supervisor_node(state: DueDiligenceState) -> Dict[str, Any]:
 # All business logic lives in agents/specialists.py (Member A).
 # ─────────────────────────────────────────────────────────────────────────────
 
-async def sec_analyst_node(state: DueDiligenceState) -> Dict[str, Any]:
-    """Calls sec_agent.analyze(). Writes sec_analysis + appends message."""
-    return await sec_agent.analyze(state)
+async def sec_analyst_node(state):
+    async with track_agent("sec_analyst"):
+        return await sec_agent.analyze(state)
 
 
-async def scorer_node(state: DueDiligenceState) -> Dict[str, Any]:
-    """
-    Calls scoring_agent.calculate(). Writes scoring_result + appends message.
-    May also set requires_approval=True and approval_status='pending'
-    if org_air > 85 or org_air < 40.
-    """
-    return await scoring_agent.calculate(state)
+async def scorer_node(state):
+    async with track_agent("scorer"):
+        return await scoring_agent.calculate(state)
 
 
-async def evidence_node(state: DueDiligenceState) -> Dict[str, Any]:
-    """Calls evidence_agent.justify(). Writes evidence_justifications + appends message."""
-    return await evidence_agent.justify(state)
+async def evidence_node(state):
+    async with track_agent("evidence_agent"):
+        return await evidence_agent.justify(state)
 
 
-async def value_creator_node(state: DueDiligenceState) -> Dict[str, Any]:
-    """
-    Calls value_agent.plan(). Writes value_creation_plan + appends message.
-    May also set requires_approval=True and approval_status='pending'
-    if projected_ebitda_pct > 5.0.
-    """
-    return await value_agent.plan(state)
 
+async def value_creator_node(state):
+    async with track_agent("value_creator"):
+        return await value_agent.plan(state)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # hitl_approval_node
