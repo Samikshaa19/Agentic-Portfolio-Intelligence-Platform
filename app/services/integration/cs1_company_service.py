@@ -30,7 +30,7 @@ logger = structlog.get_logger(__name__)
 # ---------------------------------------------------------------------------
 
 DEFAULT_BASE_URL   = "http://localhost:8000/api/v1"
-DEFAULT_TIMEOUT    = 30.0
+DEFAULT_TIMEOUT    = 120.0  # Increased from 30s to 120s
 MAX_RETRIES        = 3
 RETRY_BACKOFF_BASE = 0.5
 
