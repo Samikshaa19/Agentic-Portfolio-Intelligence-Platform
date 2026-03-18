@@ -146,7 +146,7 @@ class AssessmentHistoryTracker:
         INSERT INTO {self.settings.SNOWFLAKE_DATABASE}.{self.settings.SNOWFLAKE_SCHEMA}.{self.TABLE_NAME}
         (assessment_id, company_id, company_name, fund_id, overall_score,
          dimension_scores, assessment_date, notes)
-        VALUES (%s, %s, %s, %s, %s, PARSE_JSON(%s), %s, %s)
+        SELECT %s, %s, %s, %s, %s, PARSE_JSON(%s), %s, %s
         """
 
         conn = None
@@ -355,4 +355,5 @@ def get_history_tracker() -> AssessmentHistoryTracker:
     global _tracker_instance
     if _tracker_instance is None:
         _tracker_instance = AssessmentHistoryTracker()
+        logger.info("created_new_history_tracker_instance")
     return _tracker_instance

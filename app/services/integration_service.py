@@ -376,7 +376,16 @@ class ScoringIntegrationService:
 
         # Step 14: Store assessment history snapshot
         try:
+            import asyncio
+            import threading
+
             tracker = get_history_tracker()
+
+            # Ensure table exists
+            logger.info("initializing_assessment_history_table", ticker=ticker)
+            asyncio.run(tracker.initialize())
+            logger.info("assessment_history_table_initialized", ticker=ticker)
+
             snapshot = AssessmentSnapshot(
                 company_id=company_id,
                 company_name=company["name"],
@@ -385,13 +394,18 @@ class ScoringIntegrationService:
                 fund_id="default",
                 notes=f"Org-AI-R recalculation for {ticker}",
             )
-            import asyncio
-            asyncio.create_task(tracker.store_snapshot(snapshot))
+
+            logger.info("storing_assessment_snapshot", ticker=ticker, company_id=company_id)
+
+            # Store snapshot synchronously to ensure it completes
+            assessment_id = asyncio.run(tracker.store_snapshot(snapshot))
+
             logger.info(
                 "assessment_history_tracked",
                 ticker=ticker,
                 company_id=company_id,
                 score=float(final_score),
+                assessment_id=assessment_id,
             )
         except Exception as e:
             logger.warning(
