@@ -52,10 +52,10 @@ dependencies = [
     "langgraph (>=1.1.0,<2.0.0)",
     "langchain-openai (>=1.1.11,<2.0.0)",
     "mcp (>=1.0)",
-    "fastmcp(>=2.0)",
-    "prometheus-client (>=0.20)"
-    "torch (==2.5.1+cpu)",
+    "fastmcp (>=2.0)",
+    "prometheus-client (>=0.20)",
     "transformers (>=4.37.2,<5.0.0)",
+    "torch (==2.5.1+cpu)",
 ]
 
 [tool.poetry]
