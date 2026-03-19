@@ -58,6 +58,16 @@ with tab_co:
             st.error(f"Failed to load data: {e}")
             st.stop()
 
+    # Flash messages from the previous form submission (survive st.rerun)
+    if "_co_msg" in st.session_state:
+        kind, text, url = st.session_state.pop("_co_msg")
+        if kind == "success":
+            st.success(text)
+            if url:
+                st.info(f"🔗 Leadership URL: {url}")
+        else:
+            st.error(text)
+
     col_table, col_form = st.columns([2, 1], gap="large")
 
     # ── Left: Companies list ──────────────────────────────────────────────────
@@ -97,6 +107,7 @@ with tab_co:
                 "Name": c["name"],
                 "Ticker": c["ticker"],
                 "Industry": ind_map.get(c["industry_id"], "Unknown"),
+                "Leadership URL": c.get("leadership_url") or "—",
                 "Created": str(c.get("created_at", ""))[:10],
             })
 
@@ -104,7 +115,7 @@ with tab_co:
             pd.DataFrame(rows)
             if rows
             else pd.DataFrame(
-                columns=["Name", "Ticker", "Industry", "Created"]
+                columns=["Name", "Ticker", "Industry", "Leadership URL", "Created"]
             )
         )
 
@@ -152,9 +163,20 @@ with tab_co:
                     if not name.strip() or not ticker.strip():
                         st.error("Name and ticker are required.")
                     else:
+<<<<<<< Updated upstream
                         # Convert empty string to None
                         url_value = leadership_url.strip() if leadership_url and leadership_url.strip() else None
 
+=======
+<<<<<<< Updated upstream
+=======
+                        # Normalize URL: strip whitespace, auto-prepend https:// if missing
+                        url_value = leadership_url.strip() if leadership_url and leadership_url.strip() else None
+                        if url_value and not url_value.startswith(("http://", "https://")):
+                            url_value = "https://" + url_value
+
+>>>>>>> Stashed changes
+>>>>>>> Stashed changes
                         result = api.create_company(
                             name.strip(),
                             ticker.strip().upper(),
@@ -163,12 +185,27 @@ with tab_co:
                             url_value
                         )
                         if result:
+<<<<<<< Updated upstream
                             returned_url = result.get('leadership_url')
                             success_msg = f"✅ Created {result.get('name')} ({result.get('ticker')})"
                             if returned_url:
                                 success_msg += f"\n🔗 Leadership URL: {returned_url}"
                             st.success(success_msg)
+=======
+<<<<<<< Updated upstream
+                            st.success(
+                                f"✅ Created {result.get('name')} ({result.get('ticker')})"
+=======
+                            st.session_state["_co_msg"] = (
+                                "success",
+                                f"✅ Created {result.get('name')} ({result.get('ticker')})",
+                                result.get('leadership_url'),
+>>>>>>> Stashed changes
+                            )
+>>>>>>> Stashed changes
                             st.rerun()
+                        else:
+                            st.error("❌ Company was not created. Check the error shown above or the API server logs.")
 
         # ── Edit Company ──────────────────────────────────────────────────────
         elif action == "✏️ Edit Company":
@@ -220,9 +257,20 @@ with tab_co:
                         if not name.strip() or not ticker.strip():
                             st.error("Name and ticker are required.")
                         else:
+<<<<<<< Updated upstream
                             # Convert empty string to None
                             url_value = leadership_url.strip() if leadership_url and leadership_url.strip() else None
 
+=======
+<<<<<<< Updated upstream
+=======
+                            # Normalize URL: strip whitespace, auto-prepend https:// if missing
+                            url_value = leadership_url.strip() if leadership_url and leadership_url.strip() else None
+                            if url_value and not url_value.startswith(("http://", "https://")):
+                                url_value = "https://" + url_value
+
+>>>>>>> Stashed changes
+>>>>>>> Stashed changes
                             result = api.update_company(
                                 selected_co["id"],
                                 name.strip(),
@@ -232,12 +280,27 @@ with tab_co:
                                 url_value,
                             )
                             if result:
+<<<<<<< Updated upstream
                                 returned_url = result.get('leadership_url')
                                 success_msg = f"✅ Updated {result.get('name')} ({result.get('ticker')})"
                                 if returned_url:
                                     success_msg += f"\n🔗 Leadership URL: {returned_url}"
                                 st.success(success_msg)
+=======
+<<<<<<< Updated upstream
+                                st.success(
+                                    f"✅ Updated {result.get('name')} ({result.get('ticker')})"
+=======
+                                st.session_state["_co_msg"] = (
+                                    "success",
+                                    f"✅ Updated {result.get('name')} ({result.get('ticker')})",
+                                    result.get('leadership_url'),
+>>>>>>> Stashed changes
+                                )
+>>>>>>> Stashed changes
                                 st.rerun()
+                            else:
+                                st.error("❌ Company was not updated. Check the error shown above or the API server logs.")
 
         # ── Delete Company ────────────────────────────────────────────────────
         elif action == "🗑️ Delete Company":
