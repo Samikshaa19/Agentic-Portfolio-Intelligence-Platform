@@ -44,7 +44,38 @@ class ScoringService:
         self.vr_calculator = VRCalculator()
         self.tc_calculator = TalentConcentrationCalculator()
         self.settings = get_settings()
-    
+
+    def _fetch_all_external_signals(self, company_id: UUID) -> List[tuple]:
+        """
+        Fetch ALL external signals for a company in one query.
+
+        Performance optimization - query Snowflake once instead of 7 times.
+
+        Returns:
+            List of tuples: (category, source, raw_value, normalized_score, metadata)
+        """
+        conn = get_connection()
+        cur = conn.cursor()
+
+        try:
+            cur.execute(f"""
+                SELECT category, source, raw_value, normalized_score, metadata
+                FROM {self.settings.SNOWFLAKE_DATABASE}.{self.settings.SNOWFLAKE_SCHEMA}.external_signals
+                WHERE company_id = %s
+                ORDER BY created_at DESC
+            """, (str(company_id),))
+
+            rows = cur.fetchall()
+            logger.info(
+                "external_signals_cached",
+                company_id=str(company_id),
+                row_count=len(rows),
+            )
+            return rows
+        finally:
+            cur.close()
+            conn.close()
+
     def score_company(
         self, 
         company_id: UUID,
@@ -85,6 +116,10 @@ class ScoringService:
             # Return default scores
             return self._create_default_response(company_info)
         
+        # Step 2b: Cache external signals (PERFORMANCE OPTIMIZATION)
+        # Fetch ALL signals once to avoid 7 redundant Snowflake queries in Step 4
+        cached_signals = self._fetch_all_external_signals(company_id)
+
         # Step 3: Run Evidence Mapper (PATH A - quantitative)
         dimension_scores = self.mapper.map_evidence_to_dimensions(evidence_scores)
 
@@ -97,7 +132,10 @@ class ScoringService:
         ]
         for dim in dimensions:
             try:
-                evidence_text, metrics = get_dimension_evidence(company_id, ticker, dim)
+                # Pass cached signals to avoid redundant Snowflake queries
+                evidence_text, metrics = get_dimension_evidence(
+                    company_id, ticker, dim, cached_rows=cached_signals
+                )
                 if evidence_text:
                     rubric_results[dim] = self.rubric_scorer.score_dimension(dim, evidence_text, metrics)
             except Exception as e:

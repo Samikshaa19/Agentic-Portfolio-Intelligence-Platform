@@ -1,5 +1,5 @@
 from uuid import UUID
-from typing import Dict, List, Tuple
+from typing import Dict, List, Tuple, Optional
 from app.services.snowflake import get_connection
 from app.config import get_settings
 import json
@@ -8,9 +8,19 @@ import json
 def get_dimension_evidence(
     company_id: UUID,
     ticker: str,
-    dimension: str
+    dimension: str,
+    cached_rows: Optional[List[Tuple]] = None
 ) -> Tuple[str, Dict[str, float]]:
+    """
+    Extract dimension evidence from external signals.
 
+    Args:
+        company_id: Company UUID
+        ticker: Company ticker symbol
+        dimension: Dimension name
+        cached_rows: Pre-fetched external_signals rows (performance optimization)
+                     If None, will query Snowflake directly (legacy behavior)
+    """
     extractors = {
         'data_infrastructure': get_data_infrastructure_evidence,
         'ai_governance': get_ai_governance_evidence,
@@ -20,33 +30,50 @@ def get_dimension_evidence(
         'use_case_portfolio': get_use_case_portfolio_evidence,
         'culture': get_culture_evidence,
     }
-    
+
     extractor = extractors.get(dimension)
     if not extractor:
         return ("", {})
-    
-    return extractor(company_id, ticker)
+
+    return extractor(company_id, ticker, cached_rows)
 
 
 # DATA INFRASTRUCTURE
-def get_data_infrastructure_evidence(company_id: UUID, ticker: str) -> Tuple[str, Dict[str, float]]:
-    conn = get_connection()
-    cur = conn.cursor()
-    settings = get_settings()
-    
+def get_data_infrastructure_evidence(
+    company_id: UUID,
+    ticker: str,
+    cached_rows: Optional[List[Tuple]] = None
+) -> Tuple[str, Dict[str, float]]:
+    """
+    Extract data infrastructure evidence.
+
+    Args:
+        cached_rows: Pre-fetched rows from external_signals. If None, queries Snowflake.
+    """
     evidence_parts = []
     all_scores = {}
     digital_metadata = {}
 
-    try:
-        cur.execute(f"""
-            SELECT category, source, raw_value, normalized_score, metadata
-            FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
-            WHERE company_id = %s
-            ORDER BY created_at DESC
-        """, (str(company_id),))
+    # Use cached rows if provided, otherwise query Snowflake (legacy behavior)
+    if cached_rows is not None:
+        rows = cached_rows
+    else:
+        conn = get_connection()
+        cur = conn.cursor()
+        settings = get_settings()
+        try:
+            cur.execute(f"""
+                SELECT category, source, raw_value, normalized_score, metadata
+                FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
+                WHERE company_id = %s
+                ORDER BY created_at DESC
+            """, (str(company_id),))
+            rows = cur.fetchall()
+        finally:
+            cur.close()
+            conn.close()
 
-        rows = cur.fetchall()
+    try:
 
         for row in rows:
             category = row[0] or ""
@@ -126,40 +153,53 @@ def get_data_infrastructure_evidence(company_id: UUID, ticker: str) -> Tuple[str
             "data_quality_score": data_quality_score,
             "cloud_adoption": cloud_adoption
         }
-        
-        return (evidence_text, metrics)
-        
-    finally:
-        cur.close()
-        conn.close()
 
-def get_technology_stack_evidence(company_id: UUID, ticker: str) -> Tuple[str, Dict[str, float]]:
+        return (evidence_text, metrics)
+
+    except Exception as e:
+        # Return empty evidence on error
+        return ("", {"data_quality_score": 0.0, "cloud_adoption": 0.0})
+
+def get_technology_stack_evidence(
+    company_id: UUID,
+    ticker: str,
+    cached_rows: Optional[List[Tuple]] = None
+) -> Tuple[str, Dict[str, float]]:
     """
     Extract Technology Stack evidence from:
     - innovation_activity (PRIMARY - 40% weight)
     - digital_presence (30% weight)
     - technology_hiring (20% weight)
     - sec_item_1_business (10% weight)
+
+    Args:
+        cached_rows: Pre-fetched rows from external_signals. If None, queries Snowflake.
     """
-
-    conn = get_connection()
-    cur = conn.cursor()
-    settings = get_settings()
-
     evidence_parts = []
     innovation_score = 0.0
     digital_score = 0.0
     tech_count = 0
 
-    try:
-        cur.execute(f"""
-            SELECT category, source, raw_value, normalized_score, metadata
-            FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
-            WHERE company_id = %s
-            ORDER BY created_at DESC
-        """, (str(company_id),))
+    # Use cached rows if provided, otherwise query Snowflake
+    if cached_rows is not None:
+        rows = cached_rows
+    else:
+        conn = get_connection()
+        cur = conn.cursor()
+        settings = get_settings()
+        try:
+            cur.execute(f"""
+                SELECT category, source, raw_value, normalized_score, metadata
+                FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
+                WHERE company_id = %s
+                ORDER BY created_at DESC
+            """, (str(company_id),))
+            rows = cur.fetchall()
+        finally:
+            cur.close()
+            conn.close()
 
-        rows = cur.fetchall()
+    try:
 
         for row in rows:
             category = row[0] or ""
@@ -206,22 +246,24 @@ def get_technology_stack_evidence(company_id: UUID, ticker: str) -> Tuple[str, D
 
         return (evidence_text, metrics)
 
-    finally:
-        cur.close()
-        conn.close()
+    except Exception as e:
+        return ("", {"mlops_maturity": 0.0, "innovation_score": 0.0, "digital_score": 0.0, "tech_count": 0.0})
 
 # AI GOVERNANCE
-def get_ai_governance_evidence(company_id: UUID, ticker: str) -> Tuple[str, Dict[str, float]]:
+def get_ai_governance_evidence(
+    company_id: UUID,
+    ticker: str,
+    cached_rows: Optional[List[Tuple]] = None
+) -> Tuple[str, Dict[str, float]]:
     """
     Extract AI Governance evidence from:
     - board_composition (PRIMARY - 70% weight)
     - sec_item_1a_risk_factors (25% weight)
     - leadership_signals (5% weight)
-    """
-    conn = get_connection()
-    cur = conn.cursor()
-    settings = get_settings()
 
+    Args:
+        cached_rows: Pre-fetched rows from external_signals. If None, queries Snowflake.
+    """
     evidence_parts = []
     governance_score = 0.0
     risk_score = 0.0
@@ -229,15 +271,26 @@ def get_ai_governance_evidence(company_id: UUID, ticker: str) -> Tuple[str, Dict
     has_ai_expertise = False
     has_data_officer = False
 
-    try:
-        cur.execute(f"""
-            SELECT category, source, raw_value, normalized_score, metadata
-            FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
-            WHERE company_id = %s
-            ORDER BY created_at DESC
-        """, (str(company_id),))
+    # Use cached rows if provided, otherwise query Snowflake
+    if cached_rows is not None:
+        rows = cached_rows
+    else:
+        conn = get_connection()
+        cur = conn.cursor()
+        settings = get_settings()
+        try:
+            cur.execute(f"""
+                SELECT category, source, raw_value, normalized_score, metadata
+                FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
+                WHERE company_id = %s
+                ORDER BY created_at DESC
+            """, (str(company_id),))
+            rows = cur.fetchall()
+        finally:
+            cur.close()
+            conn.close()
 
-        rows = cur.fetchall()
+    try:
 
         for row in rows:
             category = row[0] or ""
@@ -326,38 +379,51 @@ def get_ai_governance_evidence(company_id: UUID, ticker: str) -> Tuple[str, Dict
 
         return (evidence_text, metrics)
 
-    finally:
-        cur.close()
-        conn.close()
+    except Exception as e:
+        return ("", {"governance_score": 0.0, "has_tech_committee": 0.0, "has_ai_expertise": 0.0, "has_data_officer": 0.0})
 
 
 # LEADERSHIP
-def get_leadership_evidence(company_id: UUID, ticker: str) -> Tuple[str, Dict[str, float]]:
+def get_leadership_evidence(
+    company_id: UUID,
+    ticker: str,
+    cached_rows: Optional[List[Tuple]] = None
+) -> Tuple[str, Dict[str, float]]:
     """
     Extract Leadership evidence from:
     - leadership_signals (PRIMARY - 60% weight)
     - sec_item_7_mda (50% weight)
     - board_composition (30% weight)
     - glassdoor_reviews (10% weight)
-    """
-    conn = get_connection()
-    cur = conn.cursor()
-    settings = get_settings()
 
+    Args:
+        cached_rows: Pre-fetched rows from external_signals. If None, queries Snowflake.
+    """
     evidence_parts = []
     leadership_score = 0.0
     executive_count = 0
     ai_executive_count = 0
 
-    try:
-        cur.execute(f"""
-            SELECT category, source, raw_value, normalized_score, metadata
-            FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
-            WHERE company_id = %s
-            ORDER BY created_at DESC
-        """, (str(company_id),))
+    # Use cached rows if provided, otherwise query Snowflake
+    if cached_rows is not None:
+        rows = cached_rows
+    else:
+        conn = get_connection()
+        cur = conn.cursor()
+        settings = get_settings()
+        try:
+            cur.execute(f"""
+                SELECT category, source, raw_value, normalized_score, metadata
+                FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
+                WHERE company_id = %s
+                ORDER BY created_at DESC
+            """, (str(company_id),))
+            rows = cur.fetchall()
+        finally:
+            cur.close()
+            conn.close()
 
-        rows = cur.fetchall()
+    try:
 
         for row in rows:
             category = row[0] or ""
@@ -410,36 +476,49 @@ def get_leadership_evidence(company_id: UUID, ticker: str) -> Tuple[str, Dict[st
 
         return (evidence_text, metrics)
 
-    finally:
-        cur.close()
-        conn.close()
+    except Exception as e:
+        return ("", {"leadership_score": 0.0, "executive_count": 0.0, "ai_executive_count": 0.0})
 
 
 # TALENT
-def get_talent_evidence(company_id: UUID, ticker: str) -> Tuple[str, Dict[str, float]]:
+def get_talent_evidence(
+    company_id: UUID,
+    ticker: str,
+    cached_rows: Optional[List[Tuple]] = None
+) -> Tuple[str, Dict[str, float]]:
     """
     Extract Talent evidence from:
     - technology_hiring (PRIMARY - 70% weight)
     - glassdoor_reviews (10% weight)
-    """
-    conn = get_connection()
-    cur = conn.cursor()
-    settings = get_settings()
 
+    Args:
+        cached_rows: Pre-fetched rows from external_signals. If None, queries Snowflake.
+    """
     evidence_parts = []
     hiring_score = 0.0
     total_jobs = 0
     ai_jobs = 0
 
-    try:
-        cur.execute(f"""
-            SELECT category, source, raw_value, normalized_score, metadata
-            FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
-            WHERE company_id = %s
-            ORDER BY created_at DESC
-        """, (str(company_id),))
+    # Use cached rows if provided, otherwise query Snowflake
+    if cached_rows is not None:
+        rows = cached_rows
+    else:
+        conn = get_connection()
+        cur = conn.cursor()
+        settings = get_settings()
+        try:
+            cur.execute(f"""
+                SELECT category, source, raw_value, normalized_score, metadata
+                FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
+                WHERE company_id = %s
+                ORDER BY created_at DESC
+            """, (str(company_id),))
+            rows = cur.fetchall()
+        finally:
+            cur.close()
+            conn.close()
 
-        rows = cur.fetchall()
+    try:
 
         for row in rows:
             category = row[0] or ""
@@ -496,38 +575,51 @@ def get_talent_evidence(company_id: UUID, ticker: str) -> Tuple[str, Dict[str, f
 
         return (evidence_text, metrics)
 
-    finally:
-        cur.close()
-        conn.close()
+    except Exception as e:
+        return ("", {"ai_job_ratio": 0.0, "team_size": 0.0, "hiring_score": 0.0})
 
 
 # USE CASE PORTFOLIO
-def get_use_case_portfolio_evidence(company_id: UUID, ticker: str) -> Tuple[str, Dict[str, float]]:
+def get_use_case_portfolio_evidence(
+    company_id: UUID,
+    ticker: str,
+    cached_rows: Optional[List[Tuple]] = None
+) -> Tuple[str, Dict[str, float]]:
     """
     Extract Use Case Portfolio evidence from:
     - sec_item_1_business (PRIMARY - 70% weight)
     - innovation_activity / google_patents (30% weight)
     - sec_item_7_mda (30% weight)
-    """
-    conn = get_connection()
-    cur = conn.cursor()
-    settings = get_settings()
 
+    Args:
+        cached_rows: Pre-fetched rows from external_signals. If None, queries Snowflake.
+    """
     evidence_parts = []
     sec1_score = 0.0
     innovation_score = 0.0
     sec7_score = 0.0
     production_use_cases = 0
 
-    try:
-        cur.execute(f"""
-            SELECT category, source, raw_value, normalized_score, metadata
-            FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
-            WHERE company_id = %s
-            ORDER BY created_at DESC
-        """, (str(company_id),))
+    # Use cached rows if provided, otherwise query Snowflake
+    if cached_rows is not None:
+        rows = cached_rows
+    else:
+        conn = get_connection()
+        cur = conn.cursor()
+        settings = get_settings()
+        try:
+            cur.execute(f"""
+                SELECT category, source, raw_value, normalized_score, metadata
+                FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
+                WHERE company_id = %s
+                ORDER BY created_at DESC
+            """, (str(company_id),))
+            rows = cur.fetchall()
+        finally:
+            cur.close()
+            conn.close()
 
-        rows = cur.fetchall()
+    try:
 
         for row in rows:
             category = row[0] or ""
@@ -576,35 +668,48 @@ def get_use_case_portfolio_evidence(company_id: UUID, ticker: str) -> Tuple[str,
 
         return (evidence_text, metrics)
 
-    finally:
-        cur.close()
-        conn.close()
+    except Exception as e:
+        return ("", {"production_use_cases": 0.0, "sec1_score": 0.0, "innovation_score": 0.0})
 
 
 # CULTURE
-def get_culture_evidence(company_id: UUID, ticker: str) -> Tuple[str, Dict[str, float]]:
+def get_culture_evidence(
+    company_id: UUID,
+    ticker: str,
+    cached_rows: Optional[List[Tuple]] = None
+) -> Tuple[str, Dict[str, float]]:
     """
     Extract Culture evidence from:
     - glassdoor_reviews (PRIMARY - 80% weight)
     - leadership_signals (15% weight)
     - technology_hiring (5% weight)
-    """
-    conn = get_connection()
-    cur = conn.cursor()
-    settings = get_settings()
 
+    Args:
+        cached_rows: Pre-fetched rows from external_signals. If None, queries Snowflake.
+    """
     evidence_parts = []
     glassdoor_score = 0.0
 
-    try:
-        cur.execute(f"""
-            SELECT category, source, raw_value, normalized_score, metadata
-            FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
-            WHERE company_id = %s
-            ORDER BY created_at DESC
-        """, (str(company_id),))
+    # Use cached rows if provided, otherwise query Snowflake
+    if cached_rows is not None:
+        rows = cached_rows
+    else:
+        conn = get_connection()
+        cur = conn.cursor()
+        settings = get_settings()
+        try:
+            cur.execute(f"""
+                SELECT category, source, raw_value, normalized_score, metadata
+                FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
+                WHERE company_id = %s
+                ORDER BY created_at DESC
+            """, (str(company_id),))
+            rows = cur.fetchall()
+        finally:
+            cur.close()
+            conn.close()
 
-        rows = cur.fetchall()
+    try:
 
         for row in rows:
             category = row[0] or ""
@@ -659,6 +764,5 @@ def get_culture_evidence(company_id: UUID, ticker: str) -> Tuple[str, Dict[str, 
 
         return (evidence_text, metrics)
 
-    finally:
-        cur.close()
-        conn.close()
+    except Exception as e:
+        return ("", {"culture_score": 0.0})

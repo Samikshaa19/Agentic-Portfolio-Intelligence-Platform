@@ -91,6 +91,7 @@ class CS3Client:
             ),
             talent_concentration=float(data.get("talent_concentration", 0.0)),
             position_factor=float(data.get("position_factor", 0.0)),
+            evidence_count=float(data.get("evidence_count", 0.0)),
         )
 
     async def get_dimension_score(

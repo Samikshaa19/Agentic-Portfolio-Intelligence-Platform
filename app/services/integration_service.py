@@ -90,6 +90,38 @@ class ScoringIntegrationService:
 
         return percentile
 
+    def _fetch_all_external_signals(self, company_id: UUID) -> List[tuple]:
+        """
+        Fetch ALL external signals for a company in one query.
+
+        This is a performance optimization - instead of querying Snowflake
+        7 times (once per dimension), we query once and cache the results.
+
+        Returns:
+            List of tuples: (category, source, raw_value, normalized_score, metadata)
+        """
+        conn = get_connection()
+        cur = conn.cursor()
+        settings = get_settings()
+
+        try:
+            cur.execute(f"""
+                SELECT category, source, raw_value, normalized_score, metadata
+                FROM {settings.SNOWFLAKE_DATABASE}.{settings.SNOWFLAKE_SCHEMA}.external_signals
+                WHERE company_id = %s
+                ORDER BY created_at DESC
+            """, (str(company_id),))
+
+            rows = cur.fetchall()
+            logger.info(
+                "external_signals_cached",
+                company_id=str(company_id),
+                row_count=len(rows),
+            )
+            return rows
+        finally:
+            cur.close()
+            conn.close()
 
     def score_company(self, ticker: str,  market_cap_percentile: float = None) -> Dict[str, Any]:
         """
@@ -120,6 +152,10 @@ class ScoringIntegrationService:
             sector=sector,
             market_cap_percentile=market_cap_percentile,
         )
+
+        # Step 1b: Cache external signals (PERFORMANCE OPTIMIZATION) ──────
+        # Fetch ALL external signals once to avoid 7 redundant Snowflake queries
+        cached_signals = self._fetch_all_external_signals(company_id)
 
         # Step 2: Fetch CS2 evidence ───────────────────────────────────────
         cs2_evidence = self._fetch_cs2_evidence(company_id)
@@ -164,8 +200,9 @@ class ScoringIntegrationService:
         ]
         for dim_name in BLEND_DIMENSIONS:
             try:
+                # Pass cached signals to avoid redundant Snowflake queries
                 evidence_text, metrics = get_dimension_evidence(
-                    company_id, ticker, dim_name
+                    company_id, ticker, dim_name, cached_rows=cached_signals
                 )
                 if evidence_text:
                     rubric_result = self.rubric_scorer.score_dimension(
