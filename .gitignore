@@ -25,6 +25,9 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+node_modules/
+*_ic_memo*.docx
+
 
 # test/cache
 .pytest_cache/
