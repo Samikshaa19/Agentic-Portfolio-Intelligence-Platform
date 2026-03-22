@@ -1,0 +1,26 @@
+{
+  "name": "case-study-5",
+  "version": "1.0.0",
+  "description": "> **Private Equity AI Readiness Assessment Platform**\r > Quantifying the Say-Do Gap Between AI Claims and AI Investment",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BigDataIA-Sat-Spring26-Team-2/BigDataIA-Sat-Spring26-Team-2_CS5.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/BigDataIA-Sat-Spring26-Team-2/BigDataIA-Sat-Spring26-Team-2_CS5/issues"
+  },
+  "homepage": "https://github.com/BigDataIA-Sat-Spring26-Team-2/BigDataIA-Sat-Spring26-Team-2_CS5#readme",
+  "dependencies": {
+    "docx": "^9.6.1"
+  }
+}
