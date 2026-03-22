@@ -187,6 +187,31 @@ else:
 
 
 
+section_header("Portfolio Management & IC Tools")
+
+# Portfolio dashboard and IC prep tools
+col1, col2, col3 = st.columns(3)
+
+with col1:
+    st.page_link("pages/portfolio_dashboard.py",
+                 label="📊 Portfolio Dashboard",
+                 use_container_width=True)
+    st.caption("**NEW** - IC meeting view with Fund-AI-R, company trends, and historical analysis")
+
+with col2:
+    st.page_link("pages/ic_prep.py",
+                 label="📋 IC Preparation",
+                 use_container_width=True)
+    st.caption("Full IC meeting package with justifications across all 7 dimensions")
+
+with col3:
+    st.page_link("pages/scoring_memo.py",
+                 label="📝 Investment Memo",
+                 use_container_width=True)
+    st.caption("Generate PE-style investment memos with AI analysis")
+
+
+
 section_header("System Status")
 
 col1, col2 = st.columns(2)
