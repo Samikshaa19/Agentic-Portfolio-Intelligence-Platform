@@ -29,7 +29,7 @@ with st.sidebar:
     except Exception:
         st.error("API Offline")
     st.divider()
-    if st.button("Refresh Data", width='stretch'):
+    if st.button("Refresh Data", use_container_width=True):
         st.rerun()
 
 # ── Page title ────────────────────────────────────────────────────────────────
@@ -57,6 +57,16 @@ with tab_co:
         except Exception as e:
             st.error(f"Failed to load data: {e}")
             st.stop()
+
+    # Flash messages from the previous form submission (survive st.rerun)
+    if "_co_msg" in st.session_state:
+        kind, text, url = st.session_state.pop("_co_msg")
+        if kind == "success":
+            st.success(text)
+            if url:
+                st.info(f"🔗 Leadership URL: {url}")
+        else:
+            st.error(text)
 
     col_table, col_form = st.columns([2, 1], gap="large")
 
@@ -97,6 +107,7 @@ with tab_co:
                 "Name": c["name"],
                 "Ticker": c["ticker"],
                 "Industry": ind_map.get(c["industry_id"], "Unknown"),
+                "Leadership URL": c.get("leadership_url") or "—",
                 "Created": str(c.get("created_at", ""))[:10],
             })
 
@@ -104,12 +115,12 @@ with tab_co:
             pd.DataFrame(rows)
             if rows
             else pd.DataFrame(
-                columns=["Name", "Ticker", "Industry", "Created"]
+                columns=["Name", "Ticker", "Industry", "Leadership URL", "Created"]
             )
         )
 
         if not df.empty:
-            st.dataframe(df, width='stretch', hide_index=True)
+            st.dataframe(df, use_container_width=True, hide_index=True)
         else:
             st.info("No companies match the current filters.")
 
@@ -119,7 +130,7 @@ with tab_co:
 
     with col_form:
         action = st.radio(
-            "Company Action",
+            "",
             ["➕ Add Company", "✏️ Edit Company", "🗑️ Delete Company"],
             key="co_action",
             label_visibility="collapsed",
@@ -146,29 +157,29 @@ with tab_co:
                     key="add_co_leadership_url"
                 )
                 submitted = st.form_submit_button(
-                    "Create Company", width='stretch', type="primary"
+                    "Create Company", use_container_width=True, type="primary"
                 )
                 if submitted:
                     if not name.strip() or not ticker.strip():
                         st.error("Name and ticker are required.")
                     else:
-                        # Convert empty string to None
+                        # Normalize URL: strip whitespace, auto-prepend https:// if missing
                         url_value = leadership_url.strip() if leadership_url and leadership_url.strip() else None
+                        if url_value and not url_value.startswith(("http://", "https://")):
+                            url_value = "https://" + url_value
 
                         result = api.create_company(
-                            name.strip(),
-                            ticker.strip().upper(),
-                            ind_id,
-                            0.0,
-                            url_value
+                            name.strip(), ticker.strip().upper(), ind_id, 0.0, url_value
                         )
                         if result:
-                            returned_url = result.get('leadership_url')
-                            success_msg = f"✅ Created {result.get('name')} ({result.get('ticker')})"
-                            if returned_url:
-                                success_msg += f"\n🔗 Leadership URL: {returned_url}"
-                            st.success(success_msg)
+                            st.session_state["_co_msg"] = (
+                                "success",
+                                f"✅ Created {result.get('name')} ({result.get('ticker')})",
+                                result.get('leadership_url'),
+                            )
                             st.rerun()
+                        else:
+                            st.error("❌ Company was not created. Check the error shown above or the API server logs.")
 
         # ── Edit Company ──────────────────────────────────────────────────────
         elif action == "✏️ Edit Company":
@@ -214,14 +225,16 @@ with tab_co:
                         key="edit_co_leadership_url"
                     )
                     submitted = st.form_submit_button(
-                        "Save Changes", width='stretch', type="primary"
+                        "Save Changes", use_container_width=True, type="primary"
                     )
                     if submitted:
                         if not name.strip() or not ticker.strip():
                             st.error("Name and ticker are required.")
                         else:
-                            # Convert empty string to None
+                            # Normalize URL: strip whitespace, auto-prepend https:// if missing
                             url_value = leadership_url.strip() if leadership_url and leadership_url.strip() else None
+                            if url_value and not url_value.startswith(("http://", "https://")):
+                                url_value = "https://" + url_value
 
                             result = api.update_company(
                                 selected_co["id"],
@@ -232,12 +245,14 @@ with tab_co:
                                 url_value,
                             )
                             if result:
-                                returned_url = result.get('leadership_url')
-                                success_msg = f"✅ Updated {result.get('name')} ({result.get('ticker')})"
-                                if returned_url:
-                                    success_msg += f"\n🔗 Leadership URL: {returned_url}"
-                                st.success(success_msg)
+                                st.session_state["_co_msg"] = (
+                                    "success",
+                                    f"✅ Updated {result.get('name')} ({result.get('ticker')})",
+                                    result.get('leadership_url'),
+                                )
                                 st.rerun()
+                            else:
+                                st.error("❌ Company was not updated. Check the error shown above or the API server logs.")
 
         # ── Delete Company ────────────────────────────────────────────────────
         elif action == "🗑️ Delete Company":
@@ -281,7 +296,7 @@ with tab_co:
                     "Delete Company",
                     disabled=not confirmed,
                     type="primary",
-                    width='stretch',
+                    use_container_width=True,
                 ):
                     if delete_mode == "🟡 Soft Delete":
                         ok = api.delete_company(selected_del_co["id"])
@@ -367,7 +382,7 @@ with tab_ind:
 
         if not ind_df.empty:
             styled_ind = ind_df.style.applymap(style_hr, subset=["H^R Base"])
-            st.dataframe(styled_ind, width='stretch', hide_index=True)
+            st.dataframe(styled_ind, use_container_width=True, hide_index=True)
         else:
             st.info("No industries match the current search.")
 
@@ -377,7 +392,7 @@ with tab_ind:
 
     with col_form:
         action = st.radio(
-            "Industry Action",
+            "",
             ["➕ Add Industry", "🗑️ Delete Industry"],
             key="ind_action",
             label_visibility="collapsed",
@@ -423,7 +438,7 @@ with tab_ind:
 - **HR range at PF ±1:** {h_r_base * 0.85:.1f} – {h_r_base * 1.15:.1f}
 """)
                 submitted = st.form_submit_button(
-                    "Create Industry", width='stretch', type="primary"
+                    "Create Industry", use_container_width=True, type="primary"
                 )
                 if submitted:
                     if not name.strip():
@@ -485,7 +500,7 @@ with tab_ind:
                             "Delete Industry",
                             disabled=not confirmed,
                             type="primary",
-                            width='stretch',
+                            use_container_width=True,
                         ):
                             ok = api.delete_industry(del_ind_id)
                             if ok:
