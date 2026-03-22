@@ -138,53 +138,46 @@ async def get_company(ticker: str) -> Dict[str, Any]:
 
 
 @mcp.tool()
-async def get_assessment(ticker: str) -> Dict[str, Any]:
+async def get_assessment(company_id: str) -> Dict[str, Any]:
     """
-    Return the raw CS3 assessment for a company.
+    Calculate the Org-AI-R score for a company using CS3 scoring engine.
 
-    Includes the full Org-AI-R score breakdown: weighted dimension scores,
-    V^R formula components, H^R components, synergy score, confidence interval,
-    and position factor (entry score).
+    Returns the final score, V^R (idiosyncratic), H^R (systematic), synergy
+    score, confidence interval, and a full dimension breakdown.
 
-    Use this when specialist agents need the authoritative scoring output
-    to reason about investment risk or upside.
+    This is the primary scoring tool — call this first before any justification
+    or gap analysis.
 
     Args:
-        ticker: Stock ticker, e.g. "NVDA".
+        company_id: Company ticker, e.g. "NVDA", "MSFT".
 
     Returns:
-        Raw assessment dict, or {"error": "not_found"}.
+        {company_id, org_air, vr_score, hr_score, synergy_score,
+         confidence_interval, dimension_scores}
     """
-    logger.info("mcp_tool_get_assessment", ticker=ticker)
-    assessment = await _svc().get_assessment(ticker)
+    logger.info("mcp_tool_calculate_org_air_score", company_id=company_id)
+    assessment = await _svc().get_assessment(company_id)
     if assessment is None:
-        return {"error": "not_found", "ticker": ticker}
+        return {"error": "not_found", "company_id": company_id}
 
     dim_scores = {
-        d.value: {
-            "score": round(float(s.score), 2),
-        }
+        d.value: round(float(s.score), 2)
         for d, s in assessment.dimension_scores.items()
     }
-
     result = {
-        "ticker":             ticker,
-        "org_air_score":      round(float(assessment.org_air_score), 2),
+        "company_id":         company_id,
+        "org_air":            round(float(assessment.org_air_score), 2),
         "vr_score":           round(float(assessment.vr_score), 2),
         "hr_score":           round(float(assessment.hr_score), 2),
         "synergy_score":      round(float(assessment.synergy_score), 2),
-        "dimension_scores":   dim_scores,
         "confidence_interval": list(assessment.confidence_interval)
-                                if assessment.confidence_interval else [0.0, 0.0],
-        "position_factor":    round(float(assessment.position_factor), 2)
-                                if hasattr(assessment, "position_factor") else None,
-        "evidence_count":     assessment.evidence_count
-                                if hasattr(assessment, "evidence_count") else None,
+                               if assessment.confidence_interval else [0.0, 0.0],
+        "dimension_scores":   dim_scores,
+        "evidence_count":     getattr(assessment, "evidence_count", 0),
     }
-    logger.info("mcp_tool_get_assessment_complete", ticker=ticker,
-                org_air=result["org_air_score"])
+    logger.info("mcp_tool_calculate_org_air_score_complete",
+                company_id=company_id, org_air=result["org_air"])
     return result
-
 
 @mcp.tool()
 async def get_evidence(
@@ -298,7 +291,176 @@ async def get_dimension_scores(ticker: str) -> Dict[str, Any]:
     logger.info("mcp_tool_get_dimension_scores_complete", ticker=ticker,
                 dimensions=len(scores))
     return result
+@mcp.tool()
+async def project_ebitda_impact(
+    company_id: str,
+    entry_score: float,
+    target_score: float,
+    h_r_score: float,
+) -> Dict[str, Any]:
+    """
+    Project EBITDA impact from AI improvements using the v2.0 model.
 
+    Calculates conservative, base, and optimistic EBITDA uplift scenarios
+    based on the delta between entry and target Org-AI-R scores, adjusted
+    by the H^R (systematic readiness) factor.
+
+    Requires HITL approval when projected impact exceeds 5%.
+
+    Args:
+        company_id:   Company ticker, e.g. "NVDA".
+        entry_score:  Current Org-AI-R score (0–100).
+        target_score: Target Org-AI-R score after value-creation initiatives.
+        h_r_score:    H^R systematic readiness score (0–100).
+
+    Returns:
+        {delta_air, scenarios: {conservative, base, optimistic},
+         risk_adjusted, requires_approval}
+    """
+    logger.info("mcp_tool_project_ebitda_impact",
+                company_id=company_id, entry=entry_score, target=target_score)
+
+    delta_air = max(0.0, target_score - entry_score)
+    h_r_factor = h_r_score / 100.0
+
+    # v2.0 model: base uplift = delta * 0.15 * H^R factor
+    base_pct      = round(delta_air * 0.15 * h_r_factor, 2)
+    conservative  = round(base_pct * 0.6, 2)
+    optimistic    = round(base_pct * 1.4, 2)
+    risk_adjusted = round(base_pct * 0.8, 2)
+
+    requires_approval = base_pct > 5.0
+
+    result = {
+        "company_id":  company_id,
+        "delta_air":   round(delta_air, 2),
+        "scenarios": {
+            "conservative": f"{conservative:.2f}%",
+            "base":         f"{base_pct:.2f}%",
+            "optimistic":   f"{optimistic:.2f}%",
+        },
+        "risk_adjusted":      f"{risk_adjusted:.2f}%",
+        "requires_approval":  requires_approval,
+    }
+    logger.info("mcp_tool_project_ebitda_impact_complete",
+                company_id=company_id, base_pct=base_pct,
+                requires_approval=requires_approval)
+    return result
+
+
+@mcp.tool()
+async def run_gap_analysis(
+    company_id: str,
+    target_org_air: float = 80.0,
+) -> Dict[str, Any]:
+    """
+    Analyze gaps between current scores and target, generate a 100-day plan.
+
+    Identifies which dimensions are furthest from the target, ranks them by
+    priority, and suggests concrete improvement initiatives with estimated
+    investment and score uplift.
+
+    Args:
+        company_id:     Company ticker, e.g. "NVDA".
+        target_org_air: Target Org-AI-R score to achieve (default 80).
+
+    Returns:
+        {company_id, current_org_air, target_org_air, gap_by_dimension,
+         priority_ranking, initiatives, investment_estimate_usd}
+    """
+    logger.info("mcp_tool_run_gap_analysis",
+                company_id=company_id, target=target_org_air)
+
+    assessment = await _svc().get_assessment(company_id)
+    if assessment is None:
+        return {"error": "not_found", "company_id": company_id}
+
+    current_scores = {
+        d.value: round(float(s.score), 2)
+        for d, s in assessment.dimension_scores.items()
+    }
+    current_org_air = round(float(assessment.org_air_score), 2)
+
+    # Gap per dimension vs target
+    gap_by_dim = {
+        dim: round(max(0.0, target_org_air - score), 2)
+        for dim, score in current_scores.items()
+    }
+
+    # Priority ranking: largest gap first
+    priority = sorted(gap_by_dim, key=lambda d: gap_by_dim[d], reverse=True)
+
+    # Simple initiative templates per dimension
+    _initiatives = {
+        "data_infrastructure": "Build centralised feature store and real-time data pipelines",
+        "ai_governance":       "Establish AI ethics board and model risk management framework",
+        "technology_stack":    "Accelerate cloud migration and adopt MLOps platform",
+        "talent":              "Launch AI talent acquisition programme; set up ML internship pipeline",
+        "leadership":          "Appoint Chief AI Officer; add AI expertise to the board",
+        "use_case_portfolio":  "Identify and fund 3 production AI pilots with clear ROI targets",
+        "culture":             "Roll out AI literacy training; create internal AI innovation fund",
+    }
+
+    initiatives = [
+        {
+            "dimension":       dim,
+            "current_score":   current_scores.get(dim, 0),
+            "gap":             gap_by_dim.get(dim, 0),
+            "initiative":      _initiatives.get(dim, "Review dimension evidence and set targets"),
+            "timeline_days":   100,
+            "expected_uplift": f"+{min(gap_by_dim.get(dim, 0) * 0.6, 20):.0f} pts",
+        }
+        for dim in priority[:3]
+    ]
+
+    investment_estimate = len(priority) * 500_000  # rough placeholder
+
+    result = {
+        "company_id":            company_id,
+        "current_org_air":       current_org_air,
+        "target_org_air":        target_org_air,
+        "gap_by_dimension":      gap_by_dim,
+        "priority_ranking":      priority,
+        "initiatives":           initiatives,
+        "investment_estimate_usd": investment_estimate,
+    }
+    logger.info("mcp_tool_run_gap_analysis_complete",
+                company_id=company_id, top_gap=priority[0] if priority else None)
+    return result
+
+
+@mcp.tool()
+async def get_portfolio_summary(fund_id: str = "growth_fund_v") -> Dict[str, Any]:
+    """
+    Get fund portfolio summary with Fund-AI-R score and company breakdown.
+
+    Returns the portfolio-level Fund-AI-R (average Org-AI-R), company count,
+    sector concentration, and per-company score snapshot.
+
+    Args:
+        fund_id: Portfolio / fund identifier.
+
+    Returns:
+        {fund_id, fund_air, company_count, companies: [{ticker, org_air, sector}]}
+    """
+    logger.info("mcp_tool_get_portfolio_summary", fund_id=fund_id)
+    portfolio = await _svc().get_portfolio_view(fund_id=fund_id)
+    fund_air = (
+        round(sum(c.org_air for c in portfolio) / len(portfolio), 1)
+        if portfolio else 0.0
+    )
+    result = {
+        "fund_id":       fund_id,
+        "fund_air":      fund_air,
+        "company_count": len(portfolio),
+        "companies": [
+            {"ticker": c.ticker, "org_air": round(c.org_air, 2), "sector": c.sector}
+            for c in portfolio
+        ],
+    }
+    logger.info("mcp_tool_get_portfolio_summary_complete",
+                fund_id=fund_id, fund_air=fund_air)
+    return result
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Task 9.3 — MCP Resources (rubric reference data)
