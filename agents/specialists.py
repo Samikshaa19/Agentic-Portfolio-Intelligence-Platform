@@ -121,7 +121,7 @@ class ScoringAgent:
             async with get_client() as client:
                 # calculate_org_air_score is the spec-named tool; falls back to get_assessment
                 assessment = await client.call_tool(
-                    "calculate_org_air_score", {"company_id": ticker})
+                    "get_assessment", {"company_id": ticker})
                 dim_scores = await client.call_tool(
                     "get_dimension_scores", {"ticker": ticker})
 

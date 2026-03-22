@@ -15,7 +15,7 @@ import plotly.graph_objects as go
 from streamlit_ui.utils.theme import apply_page_theme, page_header, section_header
 from app.services.integration.portfolio_data_service import get_portfolio_data_service
 from app.services.tracking.history_tracker import get_history_tracker
-
+from dashboard.components.evidence_display import (render_company_evidence_panel,render_evidence_summary_table)
 st.set_page_config(
     page_title="Portfolio Dashboard | Org-AI-R",
     page_icon="📊",
@@ -109,6 +109,37 @@ if selected_view == "📊 Portfolio Overview":
             df = pd.DataFrame(data).sort_values("Org-AI-R", ascending=False)
             st.dataframe(df, use_container_width=True, hide_index=True)
 
+            st.divider()
+
+            # VR vs HR scatter plot (spec requirement)
+            section_header("V^R vs H^R Map")
+            df_full = pd.DataFrame([{
+                "Ticker":   c.ticker,
+                "V^R":      round(c.vr_score, 1),
+                "H^R":      round(c.hr_score, 1),
+                "Org-AI-R": round(c.org_air, 1),
+                "Sector":   c.sector,
+            } for c in companies])
+
+            fig = px.scatter(
+                df_full,
+                x="V^R",
+                y="H^R",
+                size="Org-AI-R",
+                color="Sector",
+                hover_name="Ticker",
+                title="Portfolio AI-Readiness Map (V^R vs H^R)",
+                labels={"V^R": "V^R (Idiosyncratic)", "H^R": "H^R (Systematic)"},
+                range_x=[0, 100],
+                range_y=[0, 100],
+            )
+            fig.add_hline(y=60, line_dash="dash", line_color="gray",
+                          annotation_text="H^R Threshold")
+            fig.add_vline(x=60, line_dash="dash", line_color="gray",
+                          annotation_text="V^R Threshold")
+            fig.update_layout(height=500)
+            st.plotly_chart(fig, use_container_width=True)
+
 # ── View 2: Company Detail (fast — one company at a time) ─────────────────────
 
 elif selected_view == "🏢 Company Detail":
@@ -199,6 +230,14 @@ elif selected_view == "🏢 Company Detail":
             st.plotly_chart(fig, use_container_width=True)
     else:
         st.warning("No dimension scores available.")
+    st.divider()
+    section_header("Evidence Summary")
+    svc = get_portfolio_data_service()
+    justifications = asyncio.run(svc.get_justification(ticker, dimension="all")) or {}
+    if justifications:
+        render_evidence_summary_table(justifications)
+    else:
+        st.info("No evidence justifications available for this company.")
 
 # ── View 3: Historical Trends ─────────────────────────────────────────────────
 
