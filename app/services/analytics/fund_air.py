@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from typing import List, Dict, Optional
 import structlog
 
-from services.integration.portfolio_data_service import PortfolioCompanyView
+from app.services.integration.portfolio_data_service import PortfolioCompanyView
 
 logger = structlog.get_logger()
 
