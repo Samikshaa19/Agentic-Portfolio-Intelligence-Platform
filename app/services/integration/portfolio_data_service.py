@@ -319,8 +319,37 @@ class PortfolioDataService:
             for d, s in assessment.dimension_scores.items()
         }
 
-    # Internals 
+    async def get_fund_air_metrics(self, fund_id: str = "default"):
+        """
+        Return a FundMetrics object using real EV data.
 
+        Resolution order per company:
+          1. yfinance (public companies)
+          2. CS1 revenue × sector multiple (private / new companies)
+          3. Hardcoded fallback dict
+          4. $100M default
+        """
+        from services.analytics.fund_air import fund_air_calculator
+        from services.analytics.ev_provider import EnterpriseValueProvider
+
+        # Step 1: load portfolio views from CS1-CS4
+        views = await self.get_portfolio_view(fund_id)
+        if not views:
+            raise ValueError(f"No companies found for fund: {fund_id}")
+
+        # Step 2: build provider with CS1 client so Tier 2 is available
+        # for any new or private company not known to yfinance
+        provider = EnterpriseValueProvider(cs1_client=self._cs1)
+        ev_by_company_id = await provider.get_enterprise_values(views)
+
+        # Step 3: calculate Fund-AI-R
+        return fund_air_calculator.calculate_fund_metrics(
+            fund_id=fund_id,
+            companies=views,
+            enterprise_values=ev_by_company_id,
+        )
+    
+    # Internals 
     async def _build_company_view(
         self,
         company: CompanyContext,
