@@ -1,10 +1,19 @@
 import os
+import sys
 import uuid
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from dotenv import load_dotenv
 load_dotenv()
+
+
+_PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+_APP_ROOT = os.path.join(_PROJECT_ROOT, "app")
+
+for _path in [_PROJECT_ROOT, _APP_ROOT]:
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
 def make_uuid() -> uuid.UUID:
     return uuid.uuid4()
