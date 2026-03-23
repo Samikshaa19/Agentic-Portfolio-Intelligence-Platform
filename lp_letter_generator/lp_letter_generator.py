@@ -1,7 +1,7 @@
 """
 lp_letter_generator/lp_letter_generator.py
 
-BONUS: LP Letter Generator (+5 pts) — Member C
+BONUS: LP Letter Generator (+5 pts) - Member C
 
 ────────────────────────────────────────────────────────────
 WHAT THIS IS
@@ -58,15 +58,14 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 import structlog
 from fpdf import FPDF
+from fpdf.enums import XPos, YPos
 
-# Make repo root importable when run directly as a script
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.services.integration.portfolio_data_service import PortfolioDataService
@@ -75,15 +74,15 @@ from app.services.retrieval.hybrid import HybridRetriever
 
 logger = structlog.get_logger(__name__)
 
+
 # ── Score -> colour mapping ────────────────────────────────────────────────────
-# Used to colour-code scores in the PDF table.
 # Green >= 70, Amber 50-69, Red < 50
 def _score_colour(score: float) -> tuple[int, int, int]:
     if score >= 70:
-        return (56, 142, 60)    # green
+        return (56, 142, 60)
     elif score >= 50:
-        return (255, 160, 0)    # amber
-    return (211, 47, 47)        # red
+        return (255, 160, 0)
+    return (211, 47, 47)
 
 
 def _rec_colour(rec: str) -> tuple[int, int, int]:
@@ -100,18 +99,13 @@ async def _build_letter_payload(
     """
     Pull data from CS1-CS4 and assemble a single payload dict.
 
-    This is the bridge between your existing pipeline and the PDF builder.
     Every field the PDF needs comes from here - no values are hardcoded.
-
-    Returns:
-        dict with all fields needed to render the letter.
 
     Raises:
         ValueError if the ticker isn't found in the portfolio.
     """
     svc = PortfolioDataService()
 
-    # ── From Task 9.1 (Member B) ──────────────────────────────────────────────
     # get_company_view returns a PortfolioCompanyView with:
     #   .name, .sector, .org_air, .confidence_interval
     company_view = await svc.get_company_view(ticker)
@@ -130,47 +124,30 @@ async def _build_letter_payload(
     if assessment:
         dim_scores = await svc.get_dimension_scores(ticker) or {}
 
-    # ── From CS4 ICOrchestrator ───────────────────────────────────────────────
     # prepare_meeting returns an ICMeetingPackage with:
-    #   .recommendation ("BUY"/"HOLD"/"PASS")
-    #   .executive_summary (2-3 sentence narrative)
-    #   .key_strengths (list of strings)
-    #   .key_risks (list of strings)
-    #   .total_evidence_count, .avg_evidence_strength
+    #   .recommendation, .executive_summary, .key_strengths,
+    #   .key_risks, .total_evidence_count, .avg_evidence_strength
     retriever    = HybridRetriever()
     orchestrator = ICOrchestrator(retriever=retriever)
     ic_pkg       = await orchestrator.prepare_meeting(ticker)
 
     return {
-        # Fund metadata - shown in header and footer
         "fund_name":    fund_name,
         "fund_manager": fund_manager,
         "letter_date":  datetime.now(timezone.utc).strftime("%B %d, %Y"),
-
-        # Company identity
         "ticker":       ticker,
         "company_name": company_view.name,
         "sector":       company_view.sector,
-
-        # Top-line scores - shown in the scorecard table
-        "org_air":   round(company_view.org_air, 1),
-        "vr_score":  round(getattr(assessment, "vr_score", 0.0), 1),
-
-        # Recommendation - BUY / HOLD / PASS
-        "recommendation": ic_pkg.recommendation,
-
-        # Narrative - written by ICOrchestrator via LLM
+        "org_air":      round(company_view.org_air, 1),
+        "vr_score":     round(getattr(assessment, "vr_score", 0.0), 1),
+        "recommendation":    ic_pkg.recommendation,
         "executive_summary": ic_pkg.executive_summary,
         "key_strengths":     ic_pkg.key_strengths,
         "key_risks":         ic_pkg.key_risks,
-
-        # Per-dimension breakdown - 7 dimensions from CS3
         "dimension_scores": {
             k: round(float(v), 1)
             for k, v in dim_scores.items()
         },
-
-        # Evidence metadata - shown in methodology footer
         "total_evidence_count":  ic_pkg.total_evidence_count,
         "avg_evidence_strength": ic_pkg.avg_evidence_strength,
     }
@@ -178,7 +155,6 @@ async def _build_letter_payload(
 
 # ── Step 3: PDF builder ───────────────────────────────────────────────────────
 
-# Human-readable names for the 7 Org-AI-R dimensions
 _DIM_LABELS = {
     "leadership":          "Leadership & Governance",
     "culture":             "Culture & Talent",
@@ -205,7 +181,7 @@ class _LPLetterPDF(FPDF):
         self.set_auto_page_break(auto=True, margin=20)
         self.set_margins(left=20, top=20, right=20)
 
-    # ── fpdf2 hooks called automatically ──────────────────────────────────────
+    # ── fpdf2 hooks ───────────────────────────────────────────────────────────
 
     def header(self):
         """Runs at the top of every page."""
@@ -226,16 +202,21 @@ class _LPLetterPDF(FPDF):
         self.set_y(-15)
         self.set_font("Helvetica", "I", 8)
         self.set_text_color(150, 150, 150)
-        self.cell(0, 10, f"Page {self.page_no()} | {self.data['fund_name']} | Org-AI-R Platform", align="C")
+        self.cell(
+            0, 10,
+            f"Page {self.page_no()} | {self.data['fund_name']} | Org-AI-R Platform",
+            align="C",
+        )
 
     # ── Section helpers ────────────────────────────────────────────────────────
 
     def section_title(self, title: str):
         """Bold navy section heading with underline."""
         self.ln(4)
+        self.set_x(self.l_margin)
         self.set_font("Helvetica", "B", 12)
         self.set_text_color(31, 56, 100)
-        self.cell(0, 8, title, ln=True)
+        self.cell(0, 8, title, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.set_draw_color(31, 56, 100)
         self.set_line_width(0.3)
         self.line(20, self.get_y(), 190, self.get_y())
@@ -243,30 +224,38 @@ class _LPLetterPDF(FPDF):
 
     def body_text(self, text: str):
         """Regular paragraph text."""
+        self.set_x(self.l_margin)
         self.set_font("Helvetica", "", 10)
         self.set_text_color(40, 40, 40)
         self.multi_cell(0, 6, text)
         self.ln(2)
 
     def bullet_item(self, text: str):
-        """Single bullet point."""
+        """
+        Single bullet point.
+
+        Resets X to left margin before multi_cell so the full page
+        width is available for wrapping - avoids 'not enough horizontal
+        space' crash that occurs when cursor is left mid-row.
+        """
+        self.set_x(self.l_margin)
         self.set_font("Helvetica", "", 10)
         self.set_text_color(40, 40, 40)
-        self.cell(6, 6, "-")
-        self.multi_cell(0, 6, text)
+        self.multi_cell(0, 6, f"- {text}")
 
     def score_bar(self, label: str, score: float, max_width: float = 80):
         """
         Draws one row of the score table:
-            Label   [score]  [====------]
+            Label        score   [====------]
 
-        The bar is drawn as two filled rectangles side by side -
-        a coloured fill for the score and a grey background for the remainder.
+        Resets X to left margin before and after so adjacent elements
+        always start cleanly from the left edge.
         """
         r, g, b = _score_colour(score)
-        fill_w = (score / 100) * max_width
+        fill_w  = (score / 100) * max_width
         empty_w = max_width - fill_w
 
+        self.set_x(self.l_margin)
         self.set_font("Helvetica", "", 10)
         self.set_text_color(40, 40, 40)
         self.cell(65, 7, label)
@@ -279,11 +268,11 @@ class _LPLetterPDF(FPDF):
         x = self.get_x() + 3
         self.set_fill_color(r, g, b)
         self.rect(x, y + 1, fill_w, 5, "F")
-
         self.set_fill_color(220, 220, 220)
         self.rect(x + fill_w, y + 1, empty_w, 5, "F")
 
         self.ln(8)
+        self.set_x(self.l_margin)
         self.set_text_color(40, 40, 40)
 
     # ── Page builder ───────────────────────────────────────────────────────────
@@ -291,7 +280,7 @@ class _LPLetterPDF(FPDF):
     def build(self):
         """
         Assembles the full letter by calling sections in order.
-        Think of this as the main() of the PDF - it controls layout.
+        This is the main() of the PDF - it controls layout.
         """
         self.add_page()
         self._subject_line()
@@ -304,6 +293,7 @@ class _LPLetterPDF(FPDF):
         self._closing()
 
     def _subject_line(self):
+        self.set_x(self.l_margin)
         self.set_font("Helvetica", "B", 13)
         self.set_text_color(31, 56, 100)
         d = self.data
@@ -313,9 +303,10 @@ class _LPLetterPDF(FPDF):
             f"AI Readiness Due Diligence Update",
         )
         self.ln(2)
+        self.set_x(self.l_margin)
         self.set_font("Helvetica", "", 10)
         self.set_text_color(80, 80, 80)
-        self.cell(0, 6, f"Date: {d['letter_date']}", ln=True)
+        self.cell(0, 6, f"Date: {d['letter_date']}", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.ln(4)
 
     def _salutation(self):
@@ -331,18 +322,17 @@ class _LPLetterPDF(FPDF):
     def _scorecard(self):
         self.section_title("AI Readiness Scorecard")
         d = self.data
-
         self.score_bar("Org-AI-R Score (0-100)", d["org_air"])
         self.score_bar("V^R (Value Realisation) Score", d["vr_score"])
-
         self.ln(2)
+        self.set_x(self.l_margin)
         r, g, b = _rec_colour(d["recommendation"])
         self.set_font("Helvetica", "B", 11)
         self.set_text_color(40, 40, 40)
         self.cell(55, 8, "Investment Recommendation:")
         self.set_font("Helvetica", "B", 13)
         self.set_text_color(r, g, b)
-        self.cell(40, 8, f"  {d['recommendation']}", ln=True)
+        self.cell(40, 8, f"  {d['recommendation']}", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.ln(3)
 
     def _executive_summary(self):
@@ -351,12 +341,10 @@ class _LPLetterPDF(FPDF):
 
     def _strengths_and_risks(self):
         d = self.data
-
         self.section_title("Key Strengths")
         for s in (d["key_strengths"] or []):
             self.bullet_item(s)
         self.ln(3)
-
         self.section_title("Key Risks")
         for r in (d["key_risks"] or []):
             self.bullet_item(r)
@@ -388,12 +376,14 @@ class _LPLetterPDF(FPDF):
         self.ln(4)
         self.body_text("Sincerely,")
         self.ln(2)
+        self.set_x(self.l_margin)
         self.set_font("Helvetica", "B", 11)
         self.set_text_color(31, 56, 100)
-        self.cell(0, 7, self.data["fund_manager"], ln=True)
+        self.cell(0, 7, self.data["fund_manager"], new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.set_x(self.l_margin)
         self.set_font("Helvetica", "", 10)
         self.set_text_color(80, 80, 80)
-        self.cell(0, 6, self.data["fund_name"], ln=True)
+        self.cell(0, 6, self.data["fund_name"], new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
 
 # ── Step 4: Public API ─────────────────────────────────────────────────────────
@@ -406,9 +396,6 @@ async def generate_lp_letter(
 ) -> str:
     """
     Generate a PDF LP update letter for a portfolio company.
-
-    This is the main entry point - everything else in this file
-    is a helper that this function orchestrates.
 
     Args:
         ticker:       Company ticker e.g. "NVDA".
@@ -433,8 +420,9 @@ async def generate_lp_letter(
     pdf.build()
 
     if output_path is None:
+        import tempfile
         ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        output_path = f"/tmp/{ticker}_lp_letter_{ts}.pdf"
+        output_path = str(Path(tempfile.gettempdir()) / f"{ticker}_lp_letter_{ts}.pdf")
     output_path = str(Path(output_path).resolve())
 
     pdf.output(output_path)
