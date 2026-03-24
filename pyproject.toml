@@ -57,6 +57,7 @@ dependencies = [
     "transformers (>=4.37.2,<5.0.0)",
     "torch (==2.5.1+cpu)",
     "yfinance (>=1.2.0,<2.0.0)",
+    "nest-asyncio (>=1.6.0,<2.0.0)",
 ]
 
 [tool.poetry]

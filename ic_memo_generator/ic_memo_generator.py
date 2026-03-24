@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-
+import tempfile
 import argparse
 import asyncio
 import json
@@ -138,8 +138,9 @@ async def generate_ic_memo_docx(
 
     # ── Step 3: Determine output path ─────────────────────────────────────────
     if output_path is None:
+        
         ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        output_path = f"/tmp/{ticker}_ic_memo_{ts}.docx"
+        output_path = str(Path(tempfile.gettempdir()) / f"{ticker}_ic_memo_{ts}.docx")
 
     output_path = str(Path(output_path).resolve())
 

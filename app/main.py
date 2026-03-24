@@ -5,6 +5,8 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
+from starlette.responses import Response
+from app.routers import due_diligence
 
 from app.routers import assessments, companies, dimension_scores, industries, health, documents, signal, scoring, search, justify, justify_stream, ic_prep, analyst_notes
 from app.errors import (
@@ -72,12 +74,15 @@ app.include_router(justify_stream.router, prefix="/api/v1")
 app.include_router(search.router, prefix="/api/v1")
 app.include_router(ic_prep.router, prefix="/api/v1")
 app.include_router(analyst_notes.router, prefix="/api/v1")  
+app.include_router(due_diligence.router, prefix="/api/v1")
 
 @app.get("/")
 def root():
     return {"message": "PE Org-AI-R Platform is running"}
-
-
+@app.get("/metrics", include_in_schema=False)
+def metrics() -> Response:
+    from prometheus_client import generate_latest, CONTENT_TYPE_LATEST, REGISTRY
+    return Response(content=generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
