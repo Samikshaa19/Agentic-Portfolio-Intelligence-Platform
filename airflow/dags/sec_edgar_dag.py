@@ -238,10 +238,6 @@ def parse_documents(**context):
 # ============================================================================
 
 def check_duplicates(**context):
-    """
-    Check if documents already exist in Snowflake based on content_hash.
-    Filter out duplicates to avoid reprocessing.
-    """
     ti = context['ti']
     parsed_documents = ti.xcom_pull(key='parsed_documents', task_ids='parse_documents')
     
@@ -253,21 +249,12 @@ def check_duplicates(**context):
     duplicate_count = 0
     
     try:
+        cur.execute("SELECT accession_number FROM PE_ORGAIR.PUBLIC.DOCUMENTS")
+        already_downloaded = {row[0] for row in cur.fetchall()}
+        
         for doc in parsed_documents:
-            content_hash = doc['content_hash']
-            
-            # Check if hash exists
-            cur.execute("""
-                SELECT id FROM PE_ORGAIR.PUBLIC.DOCUMENTS
-                WHERE content_hash = %s
-            """, (content_hash,))
-            
-            if cur.fetchone():
-                logger.info(
-                    "duplicate_detected",
-                    accession=doc['accession_number'],
-                    filing_type=doc['filing_type']
-                )
+            if doc['accession_number'] in already_downloaded:
+                logger.info("duplicate_detected", accession=doc['accession_number'])
                 duplicate_count += 1
             else:
                 new_documents.append(doc)
@@ -280,7 +267,6 @@ def check_duplicates(**context):
         )
         
         ti.xcom_push(key='new_documents', value=new_documents)
-        
         return len(new_documents)
         
     finally:
@@ -296,63 +282,50 @@ def upload_to_s3(**context):
     """
     Upload raw filing documents to S3 for archival.
     Only upload new (non-duplicate) documents.
+    Pushes uploaded S3 keys to XCom so the UI can download exactly what was new.
     """
     ti = context['ti']
     company_data = ti.xcom_pull(key='company_data', task_ids='validate_company')
     new_documents = ti.xcom_pull(key='new_documents', task_ids='check_duplicates')
-    
+
     ticker = company_data['ticker']
     s3_hook = S3Hook(aws_conn_id='aws_default')
-    
-    # ⚠️ CHANGED: Use environment variable directly
     bucket_name = os.getenv('AIRFLOW_VAR_S3_BUCKET', 'pe-orgair-documents')
-    
+
     uploaded_count = 0
-    
+    uploaded_s3_keys = []  # ← track exactly what we upload this run
+
     for doc in new_documents:
         file_path = Path(doc['path'])
-        
+
         if not file_path.exists():
             logger.warning("file_missing_for_upload", path=str(file_path))
             continue
-        
-        # S3 key structure: sec/{ticker}/{filing_type}/{accession}/full-submission.txt
+
         s3_key = f"sec/{ticker}/{doc['filing_type']}/{doc['accession_number']}/full-submission.txt"
-        
+
         try:
-            # Upload using Airflow S3Hook
             s3_hook.load_file(
                 filename=str(file_path),
                 key=s3_key,
                 bucket_name=bucket_name,
                 replace=True
             )
-            
-            logger.info(
-                "s3_upload_success",
-                s3_key=s3_key,
-                filing_type=doc['filing_type']
-            )
-            
+            logger.info("s3_upload_success", s3_key=s3_key, filing_type=doc['filing_type'])
             uploaded_count += 1
-            
-            # Delete local file after successful upload
+            uploaded_s3_keys.append(s3_key)  # ← record it
+
             file_path.unlink()
-            
+
         except Exception as e:
-            logger.error(
-                "s3_upload_failed",
-                s3_key=s3_key,
-                error=str(e)
-            )
+            logger.error("s3_upload_failed", s3_key=s3_key, error=str(e))
             raise
-    
-    logger.info(
-        "s3_upload_complete",
-        ticker=ticker,
-        files_uploaded=uploaded_count
-    )
-    
+
+    logger.info("s3_upload_complete", ticker=ticker, files_uploaded=uploaded_count)
+
+    # Push S3 keys so UI can retrieve exactly what was uploaded this run
+    ti.xcom_push(key='uploaded_s3_keys', value=uploaded_s3_keys)
+
     return uploaded_count
 
 

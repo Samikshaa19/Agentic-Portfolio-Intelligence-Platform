@@ -58,6 +58,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -73,6 +74,64 @@ from app.services.workflows.ic_orchestrator import ICOrchestrator
 from app.services.retrieval.hybrid import HybridRetriever
 
 logger = structlog.get_logger(__name__)
+
+
+# ── Latin-1 sanitizer ─────────────────────────────────────────────────────────
+# Helvetica is a core PDF font — latin-1 only (0x00-0xFF).
+# Real LLM output contains em dashes, smart quotes, ellipsis, etc.
+# This table replaces every common offender with a plain ASCII equivalent
+# so fpdf never sees a character it can't encode.
+
+_UNICODE_REPLACEMENTS = str.maketrans({
+    "\u2014": "-",   # em dash        —  -> -
+    "\u2013": "-",   # en dash        –  -> -
+    "\u2012": "-",   # figure dash    ‒  -> -
+    "\u2011": "-",   # non-break hyph ‑  -> -
+    "\u2010": "-",   # hyphen         ‐  -> -
+    "\u2018": "'",   # left single    '  -> '
+    "\u2019": "'",   # right single   '  -> '
+    "\u201c": '"',   # left double    "  -> "
+    "\u201d": '"',   # right double   "  -> "
+    "\u2026": "...", # ellipsis       …  -> ...
+    "\u2022": "-",   # bullet         •  -> -
+    "\u00b7": "-",   # middle dot     ·  -> -
+    "\u2122": "",    # trade mark     ™  -> (removed)
+    "\u00ae": "",    # registered     ®  -> (removed)
+    "\u00a9": "",    # copyright      ©  -> (removed)
+    "\u00b0": " deg",# degree        °  -> deg
+    "\u00d7": "x",   # multiply       ×  -> x
+    "\u00f7": "/",   # divide         ÷  -> /
+    "\u2192": "->",  # right arrow    →  -> ->
+    "\u2190": "<-",  # left arrow     ←  -> <-
+    "\u2264": "<=",  # less-eq        ≤  -> <=
+    "\u2265": ">=",  # greater-eq     ≥  -> >=
+    "\u00e9": "e",   # e acute        é  -> e
+    "\u00e8": "e",   # e grave        è  -> e
+    "\u00ea": "e",   # e circumflex   ê  -> e
+    "\u00e0": "a",   # a grave        à  -> a
+    "\u00e2": "a",   # a circumflex   â  -> a
+    "\u00f6": "o",   # o umlaut       ö  -> o
+    "\u00fc": "u",   # u umlaut       ü  -> u
+    "\u00e4": "a",   # a umlaut       ä  -> a
+    "\u00df": "ss",  # sharp s        ß  -> ss
+    "\u00e7": "c",   # c cedilla      ç  -> c
+    "\u00f1": "n",   # n tilde        ñ  -> n
+})
+
+
+def _safe(text: str) -> str:
+    """
+    Replace all non-latin-1 characters with ASCII equivalents.
+
+    Applies the replacement table first, then falls back to
+    encoding-to-latin-1 with 'replace' for any remaining edge cases.
+    This ensures fpdf/Helvetica never receives a character it cannot encode.
+    """
+    if not isinstance(text, str):
+        text = str(text)
+    text = text.translate(_UNICODE_REPLACEMENTS)
+    # Final safety net: encode to latin-1, replace anything still outside range
+    return text.encode("latin-1", errors="replace").decode("latin-1")
 
 
 # ── Score -> colour mapping ────────────────────────────────────────────────────
@@ -106,8 +165,6 @@ async def _build_letter_payload(
     """
     svc = PortfolioDataService()
 
-    # get_company_view returns a PortfolioCompanyView with:
-    #   .name, .sector, .org_air, .confidence_interval
     company_view = await svc.get_company_view(ticker)
     if company_view is None:
         raise ValueError(
@@ -115,18 +172,12 @@ async def _build_letter_payload(
             "Make sure it exists in CS1 and has been assessed."
         )
 
-    # get_assessment returns a CompanyAssessment with:
-    #   .vr_score, .hr_score, .dimension_scores, .assessment_type
     assessment = await svc.get_assessment(ticker)
 
-    # get_dimension_scores returns a dict: {dimension_name: score}
     dim_scores = {}
     if assessment:
         dim_scores = await svc.get_dimension_scores(ticker) or {}
 
-    # prepare_meeting returns an ICMeetingPackage with:
-    #   .recommendation, .executive_summary, .key_strengths,
-    #   .key_risks, .total_evidence_count, .avg_evidence_strength
     retriever    = HybridRetriever()
     orchestrator = ICOrchestrator(retriever=retriever)
     ic_pkg       = await orchestrator.prepare_meeting(ticker)
@@ -163,6 +214,7 @@ _DIM_LABELS = {
     "data_infrastructure": "Data Infrastructure",
     "ai_governance":       "AI Governance",
     "market_position":     "Market Position",
+    "use_case_portfolio":  "Use Case Portfolio",
 }
 
 
@@ -170,9 +222,9 @@ class _LPLetterPDF(FPDF):
     """
     fpdf2 subclass that builds the LP letter.
 
-    fpdf2 works like a canvas - you position elements on pages
-    by setting fonts, colours, and calling cell()/multi_cell().
-    Everything is drawn in the order you call it.
+    All text passed to fpdf goes through _safe() which strips
+    non-latin-1 characters. This handles real LLM output that
+    contains em dashes, smart quotes, ellipsis, etc.
     """
 
     def __init__(self, data: dict):
@@ -187,10 +239,10 @@ class _LPLetterPDF(FPDF):
         """Runs at the top of every page."""
         self.set_font("Helvetica", "B", 10)
         self.set_text_color(31, 56, 100)
-        self.cell(0, 6, self.data["fund_name"].upper(), align="L")
+        self.cell(0, 6, _safe(self.data["fund_name"].upper()), align="L")
         self.set_font("Helvetica", "", 8)
         self.set_text_color(120, 120, 120)
-        self.cell(0, 6, f"CONFIDENTIAL - {self.data['letter_date']}", align="R")
+        self.cell(0, 6, _safe(f"CONFIDENTIAL - {self.data['letter_date']}"), align="R")
         self.ln(4)
         self.set_draw_color(31, 56, 100)
         self.set_line_width(0.5)
@@ -204,7 +256,7 @@ class _LPLetterPDF(FPDF):
         self.set_text_color(150, 150, 150)
         self.cell(
             0, 10,
-            f"Page {self.page_no()} | {self.data['fund_name']} | Org-AI-R Platform",
+            _safe(f"Page {self.page_no()} | {self.data['fund_name']} | Org-AI-R Platform"),
             align="C",
         )
 
@@ -216,7 +268,7 @@ class _LPLetterPDF(FPDF):
         self.set_x(self.l_margin)
         self.set_font("Helvetica", "B", 12)
         self.set_text_color(31, 56, 100)
-        self.cell(0, 8, title, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.cell(0, 8, _safe(title), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.set_draw_color(31, 56, 100)
         self.set_line_width(0.3)
         self.line(20, self.get_y(), 190, self.get_y())
@@ -227,7 +279,7 @@ class _LPLetterPDF(FPDF):
         self.set_x(self.l_margin)
         self.set_font("Helvetica", "", 10)
         self.set_text_color(40, 40, 40)
-        self.multi_cell(0, 6, text)
+        self.multi_cell(0, 6, _safe(text))
         self.ln(2)
 
     def bullet_item(self, text: str):
@@ -241,7 +293,7 @@ class _LPLetterPDF(FPDF):
         self.set_x(self.l_margin)
         self.set_font("Helvetica", "", 10)
         self.set_text_color(40, 40, 40)
-        self.multi_cell(0, 6, f"- {text}")
+        self.multi_cell(0, 6, _safe(f"- {text}"))
 
     def score_bar(self, label: str, score: float, max_width: float = 80):
         """
@@ -258,7 +310,7 @@ class _LPLetterPDF(FPDF):
         self.set_x(self.l_margin)
         self.set_font("Helvetica", "", 10)
         self.set_text_color(40, 40, 40)
-        self.cell(65, 7, label)
+        self.cell(65, 7, _safe(label))
 
         self.set_font("Helvetica", "B", 10)
         self.set_text_color(r, g, b)
@@ -299,14 +351,16 @@ class _LPLetterPDF(FPDF):
         d = self.data
         self.multi_cell(
             0, 8,
-            f"Re: {d['company_name']} ({d['ticker']}) - "
-            f"AI Readiness Due Diligence Update",
+            _safe(
+                f"Re: {d['company_name']} ({d['ticker']}) - "
+                f"AI Readiness Due Diligence Update"
+            ),
         )
         self.ln(2)
         self.set_x(self.l_margin)
         self.set_font("Helvetica", "", 10)
         self.set_text_color(80, 80, 80)
-        self.cell(0, 6, f"Date: {d['letter_date']}", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.cell(0, 6, _safe(f"Date: {d['letter_date']}"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.ln(4)
 
     def _salutation(self):
@@ -332,7 +386,12 @@ class _LPLetterPDF(FPDF):
         self.cell(55, 8, "Investment Recommendation:")
         self.set_font("Helvetica", "B", 13)
         self.set_text_color(r, g, b)
-        self.cell(40, 8, f"  {d['recommendation']}", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        # recommendation comes from LLM — always sanitize
+        self.cell(
+            0, 8,
+            _safe(f"  {d['recommendation']}"),
+            new_x=XPos.LMARGIN, new_y=YPos.NEXT,
+        )
         self.ln(3)
 
     def _executive_summary(self):
@@ -342,12 +401,20 @@ class _LPLetterPDF(FPDF):
     def _strengths_and_risks(self):
         d = self.data
         self.section_title("Key Strengths")
-        for s in (d["key_strengths"] or []):
-            self.bullet_item(s)
+        strengths = d["key_strengths"] or []
+        if strengths:
+            for s in strengths:
+                self.bullet_item(s)
+        else:
+            self.body_text("No key strengths identified in this assessment.")
         self.ln(3)
         self.section_title("Key Risks")
-        for r in (d["key_risks"] or []):
-            self.bullet_item(r)
+        risks = d["key_risks"] or []
+        if risks:
+            for r in risks:
+                self.bullet_item(r)
+        else:
+            self.body_text("No key risks identified in this assessment.")
 
     def _dimension_breakdown(self):
         if not self.data["dimension_scores"]:
@@ -379,11 +446,11 @@ class _LPLetterPDF(FPDF):
         self.set_x(self.l_margin)
         self.set_font("Helvetica", "B", 11)
         self.set_text_color(31, 56, 100)
-        self.cell(0, 7, self.data["fund_manager"], new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.cell(0, 7, _safe(self.data["fund_manager"]), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.set_x(self.l_margin)
         self.set_font("Helvetica", "", 10)
         self.set_text_color(80, 80, 80)
-        self.cell(0, 6, self.data["fund_name"], new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.cell(0, 6, _safe(self.data["fund_name"]), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
 
 # ── Step 4: Public API ─────────────────────────────────────────────────────────
@@ -401,8 +468,8 @@ async def generate_lp_letter(
         ticker:       Company ticker e.g. "NVDA".
         fund_name:    Fund name shown in the letter header.
         fund_manager: Signatory name in the closing.
-        output_path:  Where to save the PDF. Defaults to
-                      /tmp/<TICKER>_lp_letter_<timestamp>.pdf
+        output_path:  Where to save the PDF. Uses the OS temp
+                      directory by default (cross-platform).
 
     Returns:
         Absolute path to the generated PDF file as a string.
@@ -420,7 +487,6 @@ async def generate_lp_letter(
     pdf.build()
 
     if output_path is None:
-        import tempfile
         ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         output_path = str(Path(tempfile.gettempdir()) / f"{ticker}_lp_letter_{ts}.pdf")
     output_path = str(Path(output_path).resolve())
