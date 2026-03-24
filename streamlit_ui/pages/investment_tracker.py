@@ -48,8 +48,7 @@ except Exception:
 # ── Constants ──────────────────────────────────────────────────────────────────
 
 KNOWN_TICKERS = [
-    "AAPL", "NVDA", "MSFT", "AMZN", "NFLX",
-    "JPM", "GS", "WMT", "TGT", "DG",
+     "NVDA","JPM", "GS", "WMT", "TGT", "DG",
     "UNH", "HCA", "GE", "DE", "CAT",
     "ADP", "PAYX",
 ]
