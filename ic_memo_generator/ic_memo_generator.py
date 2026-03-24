@@ -15,7 +15,7 @@ Usage (CLI):
     python bonus/ic_memo_generator.py NVDA --assessment-type screening
 
 Usage (import):
-    from bonus.ic_memo_generator import generate_ic_memo_docx
+    from ic_memo_generator.ic_memo_generator import generate_ic_memo_docx
     path = await generate_ic_memo_docx("NVDA")
 """
 from __future__ import annotations
@@ -42,13 +42,9 @@ from app.services.workflows.ic_orchestrator import ICMeetingPackage, ICOrchestra
 
 logger = structlog.get_logger(__name__)
 
-# Path to the Node.js docx generator (lives alongside this file's parent dir)
+# Path to the Node.js docx generator (lives alongside this file)
 _SCRIPT_DIR = Path(__file__).parent
-_JS_SCRIPT   = _SCRIPT_DIR.parent / "bonus" / "generate_ic_memo.js"
-
-# Fallback: also look next to this file
-if not _JS_SCRIPT.exists():
-    _JS_SCRIPT = _SCRIPT_DIR / "generate_ic_memo.js"
+_JS_SCRIPT  = _SCRIPT_DIR / "generate_ic_memo.js"
 
 
 # ── Serialiser ────────────────────────────────────────────────────────────────
