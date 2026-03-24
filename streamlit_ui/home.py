@@ -29,8 +29,6 @@ page_header("PE Org-AI-R Platform", "Private Equity AI Readiness Assessment & In
 DEFAULT_API_BASE = os.getenv("API_BASE_URL", "http://127.0.0.1:8000/api/v1")
 
 # Initialize session state
-# if "api_base" not in st.session_state:
-#     st.session_state.api_base = DEFAULT_API_BASE
 st.session_state.api_base = DEFAULT_API_BASE
 
 # Initialize API client
@@ -211,6 +209,56 @@ with col3:
     st.caption("Generate PE-style investment memos with AI analysis")
 
 
+# ── CS5 — Agentic Due Diligence ───────────────────────────────────────────────
+
+section_header("🤖 CS5 — Agentic Due Diligence")
+
+ag_col1, ag_col2, ag_col3 = st.columns(3)
+
+with ag_col1:
+    st.page_link("pages/portfolio_dashboard.py",
+                 label="📊 Portfolio Dashboard",
+                 use_container_width=True)
+    st.caption("Fund-AI-R view, company trends, LP letter & IC memo downloads")
+
+with ag_col2:
+    st.page_link("pages/streamlit_app.py",
+                 label="📄 SEC Evidence Collector",
+                 use_container_width=True)
+    st.caption("Download SEC filings via Airflow pipeline into S3 + Snowflake")
+
+with ag_col3:
+    st.page_link("pages/analyst_notes.py",
+                 label="📝 Analyst Notes",
+                 use_container_width=True)
+    st.caption("Submit DD findings, interviews, and data room summaries")
+
+
+# ── MCP Server ────────────────────────────────────────────────────────────────
+
+section_header("🔌 MCP Server")
+
+mcp_col1, mcp_col2 = st.columns(2)
+
+with mcp_col1:
+    st.info("**MCP Server:** `pe-org-air`")
+    st.caption("9 tools · 2 resources · 4 prompts")
+    st.caption(
+        "Tools: `get_portfolio`, `get_company`, `get_assessment`, `get_evidence`, "
+        "`get_justification`, `get_dimension_scores`, `project_ebitda_impact`, "
+        "`run_gap_analysis`, `get_portfolio_summary`"
+    )
+
+with mcp_col2:
+    st.caption("**Resources:** `resource://rubric` · `resource://portfolio`")
+    st.caption(
+        "**Prompts:** `due_diligence_report`, `value_creation_plan`, "
+        "`portfolio_review`, `executive_briefing`"
+    )
+    st.caption("**Start server:** `poetry run python -m mcp.server`")
+
+
+# ── System Status ─────────────────────────────────────────────────────────────
 
 section_header("System Status")
 
@@ -244,28 +292,3 @@ with col2:
         st.warning("**Database:** Issues detected")
     else:
         st.error("**Database:** Cannot connect")
-
-# Footer
-
-
-# ── RAG / CS4 pages (add this block just before the footer st.divider()) ──────
-
-
-
-# section_header("RAG Investment Analysis")
-# st.caption("CS4 — evidence retrieval and score justification pipeline")
-
-# rag_col1, rag_col2, rag_col3 = st.columns(3)
-
-
-# with rag_col1:
-#     st.page_link("pages/justification.py", label="Score Justification", use_container_width=True)
-#     st.caption("RAG-powered explanation for any dimension score")
-
-# with rag_col2:
-#     st.page_link("pages/ic_prep.py", label="IC Preparation", use_container_width=True)
-#     st.caption("Full IC meeting package across all 7 dimensions")
-
-# with rag_col3:
-#     st.page_link("pages/investment_search.py", label="Evidence Search", use_container_width=True)
-#     st.caption("Hybrid dense + BM25 search over evidence chunks")
