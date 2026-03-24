@@ -138,19 +138,10 @@ class DueDiligenceState(TypedDict):
         END     → {...}  (supervisor saw it, moved on)
     """
 
-    # ── 1. Input fields (set once at launch, never changed) ──────────────────
-
-    company_id: str
-    # The ticker being assessed. e.g. "NVDA", "JPM", "GS"
-
+    # ── 1. Input fields ───────────────────────────────────────────────────────
+    company_id:      str
     assessment_type: Literal["screening", "limited", "full"]
-    # Controls how much work agents do:
-    #   "screening" → SEC + Scoring only, skips Evidence + Value Creation
-    #   "limited"   → SEC + Scoring + Evidence, skips Value Creation
-    #   "full"      → all four specialist agents run
-
-    requested_by: str
-    # Who launched this workflow. e.g. "analyst", "portfolio_manager"
+    requested_by:    str
 
     # ── 2. Message bus (append-only — operator.add reducer) ──────────────────
     # Annotated[List[...], operator.add] tells LangGraph:
@@ -208,85 +199,50 @@ class DueDiligenceState(TypedDict):
     # e.g. "EBITDA 8.2% > 5%"
 
     approval_status: Optional[Literal["pending", "approved", "rejected"]]
-    # The HITL gate mechanism:
-    #   None       → HITL not triggered yet
-    #   "pending"  → gate is LOCKED — supervisor routes to hitl_approval
-    #   "approved" → gate is OPEN   — supervisor continues normally
-    #   "rejected" → workflow should stop
-    # Supervisor check: requires_approval=True AND approval_status="pending"
-    # Once status becomes "approved", that check is False → normal flow resumes.
+    approved_by:     Optional[str]
 
-    approved_by: Optional[str]
-    # Who approved. "exercise_auto_approve" in the exercise.
-    # In production: Slack username or email of the approving partner.
+    # ── 5. Mem0 Semantic Memory (Bonus) ───────────────────────────────────────
+    # Flipped to True by supervisor_node after prior memories are injected.
+    # Prevents re-injection on every subsequent supervisor pass.
+    mem0_recalled:   Optional[bool]
 
-    # ── 5. Metadata ───────────────────────────────────────────────────────────
-
-    started_at: datetime
-    # Set when the workflow is first created. Never changed.
-    # Always use datetime.now(timezone.utc)
-
+    # ── 6. Metadata ───────────────────────────────────────────────────────────
+    started_at:   datetime
     completed_at: Optional[datetime]
-    # Set by complete_node when the graph terminates successfully.
-    # None while the workflow is still running.
-
     total_tokens: int
-    # Running count of LLM tokens used across all agents. Starts at 0.
+    error:        Optional[str]
 
-    error: Optional[str]
-    # If any agent crashes, the error message goes here. None = no error.
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# build_initial_state()
-#
-# Creates a clean starting state before the workflow begins.
-# All agent output fields are None, messages is empty, approval fields are
-# unset. Call this in exercises/agentic_due_diligence.py.
-# ─────────────────────────────────────────────────────────────────────────────
 
 def build_initial_state(
-    company_id: str,
+    company_id:      str,
     assessment_type: Literal["screening", "limited", "full"] = "full",
-    requested_by: str = "analyst",
+    requested_by:    str = "analyst",
 ) -> DueDiligenceState:
     """
     Create a clean starting state for a new workflow run.
 
-    Usage (Member C — exercises/agentic_due_diligence.py):
+    Usage:
         from agents.state import build_initial_state
         initial_state = build_initial_state("NVDA", "full", "analyst")
         config = {"configurable": {"thread_id": f"dd-NVDA-{datetime.now().isoformat()}"}}
         result = await dd_graph.ainvoke(initial_state, config)
-
-    Args:
-        company_id:      Ticker to assess. e.g. "NVDA"
-        assessment_type: How deep to go. Default "full" runs all agents.
-        requested_by:    Who is requesting this. Default "analyst".
-
-    Returns:
-        DueDiligenceState with all fields at their correct starting values.
     """
     return DueDiligenceState(
-        # Inputs
         company_id=company_id,
         assessment_type=assessment_type,
         requested_by=requested_by,
-        # Message bus — starts empty, agents append to it
         messages=[],
-        # Agent outputs — all None until each agent runs
         sec_analysis=None,
         talent_analysis=None,
         scoring_result=None,
         evidence_justifications=None,
         value_creation_plan=None,
-        # Workflow control — starts with no routing decision and no HITL flag
         next_agent=None,
         requires_approval=False,
         approval_reason=None,
         approval_status=None,
         approved_by=None,
-        # Metadata
+        mem0_recalled=False,        
         started_at=datetime.now(timezone.utc),
         completed_at=None,
         total_tokens=0,
