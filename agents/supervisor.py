@@ -55,6 +55,13 @@ from observability.metrics import track_agent
 # Member A must create agents/specialists.py exposing these four objects.
 from agents.specialists import evidence_agent, scoring_agent, sec_agent, value_agent
 
+# ── Mem0 Semantic Memory (Bonus) ───────────────────────────────────────────────
+from agents.memory import (
+    store_assessment_memory,
+    recall_prior_assessments,
+    format_memories_for_agent,
+)
+
 logger = structlog.get_logger()
 
 
@@ -64,46 +71,72 @@ logger = structlog.get_logger()
 # Runs before and after every specialist. Reads the current state and returns
 # {"next_agent": "<node_name>"} to tell LangGraph where to route next.
 #
-# Priority order matters — HITL check is always first so a pending approval
-# can never be bypassed by another condition.
+# Mem0 hook: on the very first pass (before any agent has run), recall prior
+# assessments for this company and inject them as a system message so all
+# subsequent agents have historical context.
 # ─────────────────────────────────────────────────────────────────────────────
 
 async def supervisor_node(state: DueDiligenceState) -> Dict[str, Any]:
     """Decides which agent runs next based on what is still None in state."""
+
+    # ── Mem0: recall prior memories on first pass only ─────────────────────
+    # "First pass" = no agent has run yet (sec_analysis is still None) AND
+    # no memory message has been injected yet (avoids re-injecting on loop).
+    updates: Dict[str, Any] = {}
+
+    if not state.get("sec_analysis") and not state.get("mem0_recalled"):
+        company_id = state["company_id"]
+        memories = recall_prior_assessments(company_id)
+        memory_text = format_memories_for_agent(memories)
+
+        if memory_text:
+            logger.info("mem0_context_injected", company_id=company_id,
+                        memory_count=len(memories))
+            updates["messages"] = [{
+                "role":       "system",
+                "content":    memory_text,
+                "agent_name": "mem0",
+                "timestamp":  datetime.now(timezone.utc),
+            }]
+        else:
+            logger.info("mem0_no_prior_context", company_id=company_id)
+
+        # Mark as recalled so we don't re-inject on every supervisor pass
+        updates["mem0_recalled"] = True
 
     # Priority 1 — HITL gate
     # If any agent flagged approval_status="pending", stop here until resolved.
     if state.get("requires_approval") and state.get("approval_status") == "pending":
         logger.info("supervisor_routing", next="hitl_approval",
                     reason=state.get("approval_reason"))
-        return {"next_agent": "hitl_approval"}
+        return {**updates, "next_agent": "hitl_approval"}
 
     # Priority 2 — SEC analysis (always first specialist to run)
     if not state.get("sec_analysis"):
         logger.info("supervisor_routing", next="sec_analyst")
-        return {"next_agent": "sec_analyst"}
+        return {**updates, "next_agent": "sec_analyst"}
 
     # Priority 3 — Scoring
     elif not state.get("scoring_result"):
         logger.info("supervisor_routing", next="scorer")
-        return {"next_agent": "scorer"}
+        return {**updates, "next_agent": "scorer"}
 
     # Priority 4 — Evidence justifications
     elif not state.get("evidence_justifications"):
         logger.info("supervisor_routing", next="evidence_agent")
-        return {"next_agent": "evidence_agent"}
+        return {**updates, "next_agent": "evidence_agent"}
 
     # Priority 5 — Value creation (skipped for screening assessments)
     elif (not state.get("value_creation_plan")
           and state["assessment_type"] != "screening"):
         logger.info("supervisor_routing", next="value_creator")
-        return {"next_agent": "value_creator"}
+        return {**updates, "next_agent": "value_creator"}
 
     # All outputs filled — workflow complete
     else:
         logger.info("supervisor_routing", next="complete",
                     company_id=state["company_id"])
-        return {"next_agent": "complete"}
+        return {**updates, "next_agent": "complete"}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -129,10 +162,10 @@ async def evidence_node(state):
         return await evidence_agent.justify(state)
 
 
-
 async def value_creator_node(state):
     async with track_agent("value_creator"):
         return await value_agent.plan(state)
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # hitl_approval_node
@@ -162,8 +195,6 @@ async def hitl_approval_node(state: DueDiligenceState) -> Dict[str, Any]:
         reason=state.get("approval_reason"),
     )
 
-    # Exercise: auto-approve after logging
-    # Production: POST to Slack → wait for webhook → resume from checkpoint
     return {
         "approval_status": "approved",
         "approved_by":     "exercise_auto_approve",
@@ -179,13 +210,20 @@ async def hitl_approval_node(state: DueDiligenceState) -> Dict[str, Any]:
 # ─────────────────────────────────────────────────────────────────────────────
 # complete_node
 #
-# Final node. Stamps completed_at and appends a summary message.
-# Routes to END via a fixed edge — the graph terminates after this.
+# Mem0 hook: store the completed workflow findings in long-term memory
+# so future runs for the same company have historical context.
 # ─────────────────────────────────────────────────────────────────────────────
 
 async def complete_node(state: DueDiligenceState) -> Dict[str, Any]:
-    """Stamps the workflow as done and appends a final summary message."""
+    """
+    Stamps the workflow as done, appends a final summary message,
+    and persists findings to Mem0 semantic memory for future runs.
+    """
     logger.info("workflow_complete", company_id=state["company_id"])
+
+    # ── Mem0: persist findings for cross-session recall ────────────────────
+    store_assessment_memory(state["company_id"], state)
+
     return {
         "completed_at": datetime.now(timezone.utc),
         "messages": [{
@@ -228,7 +266,6 @@ def create_due_diligence_graph():
     """
     workflow = StateGraph(DueDiligenceState)
 
-    # Register all 7 nodes
     workflow.add_node("supervisor",     supervisor_node)
     workflow.add_node("sec_analyst",    sec_analyst_node)
     workflow.add_node("scorer",         scorer_node)
@@ -237,7 +274,6 @@ def create_due_diligence_graph():
     workflow.add_node("hitl_approval",  hitl_approval_node)
     workflow.add_node("complete",       complete_node)
 
-    # Conditional routing from supervisor — reads state["next_agent"]
     workflow.add_conditional_edges(
         "supervisor",
         lambda s: s["next_agent"],
@@ -251,24 +287,15 @@ def create_due_diligence_graph():
         },
     )
 
-    # Every specialist returns to supervisor after completing its work
     for agent in ["sec_analyst", "scorer", "evidence_agent", "value_creator"]:
         workflow.add_edge(agent, "supervisor")
 
-    # HITL returns to supervisor — which will now see approval_status="approved"
-    # and route normally (the HITL gate will not fire again)
     workflow.add_edge("hitl_approval", "supervisor")
-
-    # complete is terminal
     workflow.add_edge("complete", END)
-
     workflow.set_entry_point("supervisor")
 
-    # MemorySaver checkpointer — enables HITL pause/resume in production
     return workflow.compile(checkpointer=MemorySaver())
 
 
 # ── Module-level compiled graph ───────────────────────────────────────────────
-# Import this in exercises/agentic_due_diligence.py:
-#   from agents.supervisor import dd_graph
 dd_graph = create_due_diligence_graph()
