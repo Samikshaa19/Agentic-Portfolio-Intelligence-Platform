@@ -42,16 +42,12 @@ from streamlit_ui.utils.theme import apply_page_theme, page_header, section_head
 from app.services.integration.portfolio_data_service import PortfolioDataService
 from app.services.tracking.history_tracker import get_history_tracker
 from dashboard.components.evidence_display import render_evidence_summary_table
-from streamlit_ui.utils.api_client import APIClient
 
-# Task 7 — IC Memo download button
-from ic_memo_generator.ic_memo_generator import render_ic_memo_download_button
+# Task 7 — IC Memo download (raw async generator — called via run_async, not asyncio.run)
+from ic_memo_generator.ic_memo_generator import generate_ic_memo_docx
 
-# Task 8 — LP Letter download button
-from lp_letter_generator.lp_letter_generator import render_lp_letter_download_button
-
-def _api_base() -> str:
-    return APIClient().base_url
+# Task 8 — LP Letter download (raw async generator — called via run_async, not asyncio.run)
+from lp_letter_generator.lp_letter_generator import generate_lp_letter
 
 st.set_page_config(
     page_title="Portfolio Dashboard | Org-AI-R",
@@ -458,27 +454,55 @@ elif selected_view == "🏢 Company Detail":
             st.info("No dimensions available.")
         else:
             svc = get_data_service()
-            # Loop through each dimension (can't pass "all" to get_justification)
-            for dim_name in co.dimension_scores.keys():
-                with st.spinner(f"🔍 Loading {dim_name.replace('_', ' ').title()}..."):
+            with st.spinner("Loading evidence justifications..."):
+                justifications = {}
+                for dim_name in co.dimension_scores.keys():
                     just = run_async(svc.get_justification(ticker, dimension=dim_name))
                     if just:
-                        with st.expander(f"📄 {dim_name.replace('_', ' ').title()} — Score: {just.score:.1f}"):
-                            st.write(just.summary)
-                            if just.gaps:
-                                st.warning("**Gaps:** " + ", ".join(just.gaps))
-                    else:
-                        st.caption(f"⚠️ No justification for {dim_name}")
+                        justifications[dim_name] = just
+            render_evidence_summary_table(justifications)
 
     st.divider()
 
     # ── Tasks 7 & 8 — Download buttons (always visible) ──────────────────────
+    # Use run_async() (background-thread loop) instead of asyncio.run() to
+    # avoid "Event loop already running" errors inside the Streamlit session.
     section_header("📥 Download Reports")
     dl1, dl2 = st.columns(2)
     with dl1:
-        render_ic_memo_download_button(ticker)
+        if st.button(f"📄 Generate IC Memo ({ticker})", use_container_width=True):
+            with st.spinner(f"Generating IC memo for {ticker}..."):
+                try:
+                    docx_path = run_async(generate_ic_memo_docx(ticker))
+                    with open(docx_path, "rb") as _f:
+                        docx_bytes = _f.read()
+                    st.download_button(
+                        label="⬇️ Download IC Memo (.docx)",
+                        data=docx_bytes,
+                        file_name=f"{ticker}_ic_memo.docx",
+                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        use_container_width=True,
+                    )
+                    st.success(f"IC memo ready for {ticker}!")
+                except Exception as e:
+                    st.error(f"Failed to generate memo: {e}")
     with dl2:
-        render_lp_letter_download_button(ticker)
+        if st.button(f"Generate LP Letter ({ticker})", use_container_width=True):
+            with st.spinner(f"Generating LP letter for {ticker}..."):
+                try:
+                    pdf_path = run_async(generate_lp_letter(ticker))
+                    with open(pdf_path, "rb") as _f:
+                        pdf_bytes = _f.read()
+                    st.download_button(
+                        label="Download LP Letter (.pdf)",
+                        data=pdf_bytes,
+                        file_name=f"{ticker}_lp_letter.pdf",
+                        mime="application/pdf",
+                        use_container_width=True,
+                    )
+                    st.success(f"LP letter ready for {ticker}!")
+                except Exception as e:
+                    st.error(f"Failed to generate LP letter: {e}")
 
     st.divider()
 

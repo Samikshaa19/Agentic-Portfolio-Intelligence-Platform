@@ -26,9 +26,8 @@ Or import run_due_diligence() in other scripts:
 
 import asyncio
 import uuid
-from datetime import datetime, timezone
 
-from agents.state import DueDiligenceState
+from agents.state import DueDiligenceState, build_initial_state
 from agents.supervisor import dd_graph
 
 
@@ -67,28 +66,9 @@ async def run_due_diligence(
             result["completed_at"]               — timestamp when done
             result["messages"]                   — full audit trail
     """
-    # Build the blank starting state — all output fields are None,
-    # messages is empty, approval fields are unset.
-    initial_state: DueDiligenceState = {
-        "company_id":             company_id,
-        "assessment_type":        assessment_type,
-        "requested_by":           "analyst",
-        "messages":               [],
-        "sec_analysis":           None,
-        "talent_analysis":        None,
-        "scoring_result":         None,
-        "evidence_justifications": None,
-        "value_creation_plan":    None,
-        "next_agent":             None,
-        "requires_approval":      False,
-        "approval_reason":        None,
-        "approval_status":        None,
-        "approved_by":            None,
-        "started_at":             datetime.now(timezone.utc),
-        "completed_at":           None,
-        "total_tokens":           0,
-        "error":                  None,
-    }
+    initial_state: DueDiligenceState = build_initial_state(
+        company_id, assessment_type, "analyst"
+    )
 
     # Each run gets a unique thread_id so LangGraph checkpoints it separately.
     # This is important for HITL — if the workflow pauses for human approval,

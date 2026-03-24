@@ -377,21 +377,6 @@ class track_mcp_tool:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# FastAPI endpoint — expose /metrics for Prometheus scraping
+# /metrics endpoint — implemented inline in app/main.py
+# (app/main.py imports generate_latest + REGISTRY directly from prometheus_client)
 # ─────────────────────────────────────────────────────────────────────────────
-
-async def metrics_endpoint(request) -> bytes:
-    """
-    ASGI-compatible endpoint that serves Prometheus metrics.
-
-    Wire this into FastAPI in app/main.py:
-
-        from observability.metrics import metrics_endpoint
-        from starlette.responses import Response
-
-        @app.get("/metrics")
-        async def metrics(request: Request):
-            data = await metrics_endpoint(request)
-            return Response(content=data, media_type=CONTENT_TYPE_LATEST)
-    """
-    return generate_latest(REGISTRY)
