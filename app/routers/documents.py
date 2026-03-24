@@ -333,7 +333,7 @@ async def get_already_downloaded(
         cur.execute(f"""
             SELECT accession_number, filing_type, filing_date
             FROM PE_ORGAIR.PUBLIC.DOCUMENTS
-            WHERE ticker = %s
+            WHERE UPPER(ticker) = UPPER(%s)
               AND filing_type IN ({placeholders})
             ORDER BY filing_date DESC
         """, (ticker, *filing_types))
