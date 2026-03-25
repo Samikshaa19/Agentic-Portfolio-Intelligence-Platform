@@ -43,7 +43,15 @@ st.markdown("""
             --shadow-card: 0 8px 16px rgba(0, 0, 0, 0.4);
             --shadow-card-hover: 0 12px 24px rgba(0, 0, 0, 0.5);
         }
+        /* Hide Streamlit header and toolbar */
+    header[data-testid="stHeader"] {
+    display: none !important;
+    }
 
+    /* Remove top padding that header leaves behind */
+.main .block-container {
+    padding-top: 1.5rem !important;
+}
         /* Main App Background */
         .stApp {
             background: var(--bg-primary);
