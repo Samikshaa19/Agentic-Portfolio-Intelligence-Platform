@@ -16,19 +16,418 @@ load_dotenv()
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from streamlit_ui.utils.api_client import APIClient
-from streamlit_ui.utils.theme import apply_page_theme, page_header
 
-st.set_page_config(page_title="Analyst Notes | Org-AI-R", layout="wide")
+st.set_page_config(
+    page_title="Analyst Notes | Org-AI-R",
+    page_icon="📝",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
 
-apply_page_theme()
+# Modern Dark Theme Styling
+st.markdown("""
+    <style>
+        /* Dark Theme Color Palette */
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --card-bg: #1e293b;
+            --card-hover: #334155;
+
+            --gradient-purple: linear-gradient(135deg, #c084fc 0%, #8b5cf6 100%);
+            --gradient-pink: linear-gradient(135deg, #ec4899 0%, #be185d 100%);
+            --gradient-cyan: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+            --gradient-emerald: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            --gradient-hero: linear-gradient(135deg, #8b5cf6 0%, #ec4899 50%, #06b6d4 100%);
+
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+
+            --accent-purple: #c084fc;
+            --accent-pink: #ec4899;
+            --accent-cyan: #06b6d4;
+            --accent-emerald: #10b981;
+
+            --shadow-glow: 0 0 20px rgba(192, 132, 252, 0.3);
+            --shadow-glow-pink: 0 0 20px rgba(236, 72, 153, 0.3);
+            --shadow-glow-cyan: 0 0 20px rgba(6, 182, 212, 0.3);
+            --shadow-card: 0 8px 16px rgba(0, 0, 0, 0.4);
+            --shadow-card-hover: 0 12px 24px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Main App Background */
+        .stApp {
+            background: var(--bg-primary);
+            background-image:
+                radial-gradient(at 0% 0%, rgba(139, 92, 246, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(236, 72, 153, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(6, 182, 212, 0.1) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, rgba(139, 92, 246, 0.1) 0px, transparent 50%);
+        }
+
+        .main .block-container {
+            padding: 1.5rem 2rem 3rem 2rem;
+            max-width: 1400px;
+        }
+
+        /* Hero Section */
+        .hero-section {
+            background: var(--gradient-hero);
+            padding: 3.5rem 2.5rem;
+            border-radius: 24px;
+            margin-bottom: 2.5rem;
+            box-shadow: var(--shadow-card);
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .hero-section::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: repeating-linear-gradient(
+                45deg,
+                transparent,
+                transparent 10px,
+                rgba(255, 255, 255, 0.03) 10px,
+                rgba(255, 255, 255, 0.03) 20px
+            );
+            animation: shimmer 20s linear infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-50%) translateY(-50%) rotate(0deg); }
+            100% { transform: translateX(-50%) translateY(-50%) rotate(360deg); }
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero-title {
+            color: white;
+            font-size: 3rem;
+            font-weight: 800;
+            margin: 0 0 0.75rem 0;
+            letter-spacing: -1px;
+            text-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            background: linear-gradient(to right, #ffffff, #f0f9ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero-subtitle {
+            color: rgba(255, 255, 255, 0.95);
+            font-size: 1.15rem;
+            font-weight: 400;
+            margin: 0;
+            line-height: 1.7;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Modern Card Component */
+        .modern-card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 1.75rem;
+            box-shadow: var(--shadow-card);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            height: 100%;
+        }
+
+        .modern-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-card-hover);
+            border-color: rgba(192, 132, 252, 0.3);
+        }
+
+        /* Section Headers */
+        .section-title {
+            color: var(--text-primary);
+            font-size: 1.85rem;
+            font-weight: 800;
+            margin: 3rem 0 1.5rem 0;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 5px;
+            height: 32px;
+            background: var(--gradient-purple);
+            border-radius: 3px;
+            box-shadow: var(--shadow-glow);
+        }
+
+        /* Status Badge */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.6rem 1.25rem;
+            border-radius: 50px;
+            font-size: 0.875rem;
+            font-weight: 700;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-emerald);
+            border: 1.5px solid rgba(16, 185, 129, 0.3);
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
+        }
+
+        .status-badge.offline {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+            border: 1.5px solid rgba(239, 68, 68, 0.3);
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.2);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 8px currentColor;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.7;
+                transform: scale(1.1);
+            }
+        }
+
+        /* Sidebar Styling */
+        [data-testid="stSidebar"] {
+            background: var(--bg-secondary);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Text styling */
+        h1, h2, h3, h4, h5, h6 {
+            color: var(--text-primary) !important;
+        }
+
+        p, span, div {
+            color: var(--text-secondary);
+        }
+
+        /* DataFrames */
+        .dataframe {
+            border-radius: 16px !important;
+            overflow: hidden !important;
+            box-shadow: var(--shadow-card);
+            background: var(--card-bg) !important;
+            border: 1px solid rgba(255, 255, 255, 0.05) !important;
+        }
+
+        /* Info/Warning/Success boxes */
+        .stAlert {
+            border-radius: 16px;
+            border: none;
+            box-shadow: var(--shadow-card);
+            background: var(--card-bg) !important;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Code blocks */
+        code {
+            background: var(--bg-tertiary) !important;
+            color: var(--accent-cyan) !important;
+            padding: 0.2rem 0.5rem;
+            border-radius: 6px;
+            font-size: 0.9em;
+            border: 1px solid rgba(6, 182, 212, 0.2);
+        }
+
+        /* Buttons */
+        .stButton > button {
+            border-radius: 12px;
+            font-weight: 700;
+            background: var(--gradient-purple);
+            color: white;
+            border: none;
+            padding: 0.65rem 1.75rem;
+            transition: all 0.3s ease;
+            box-shadow: var(--shadow-card);
+        }
+
+        .stButton > button:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-glow);
+        }
+
+        /* Caption text */
+        .stCaption {
+            color: var(--text-muted) !important;
+        }
+
+        /* Links */
+        a {
+            color: var(--accent-cyan);
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        a:hover {
+            color: var(--accent-purple);
+        }
+
+        /* Markdown text */
+        .stMarkdown {
+            color: var(--text-secondary);
+        }
+
+        /* Strong/bold text */
+        strong {
+            color: var(--text-primary);
+        }
+
+        /* Tabs */
+        .stTabs [data-baseweb="tab-list"] {
+            background-color: var(--card-bg);
+            border-radius: 16px;
+            padding: 0.75rem;
+            gap: 0.5rem;
+            box-shadow: var(--shadow-card);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .stTabs [data-baseweb="tab"] {
+            color: var(--text-muted);
+            border-radius: 10px;
+            padding: 0.75rem 1.5rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            background: transparent;
+            border: 1px solid transparent;
+        }
+
+        .stTabs [data-baseweb="tab"]:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .stTabs [aria-selected="true"] {
+            background: var(--gradient-purple) !important;
+            color: white !important;
+            box-shadow: var(--shadow-glow);
+            border: 1px solid rgba(192, 132, 252, 0.3);
+        }
+
+        /* Text inputs */
+        .stTextInput > div > div > input,
+        .stTextArea textarea {
+            background-color: var(--bg-tertiary) !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border-radius: 10px !important;
+            color: var(--text-primary) !important;
+            padding: 0.75rem 1rem !important;
+        }
+
+        .stTextInput > div > div > input:focus,
+        .stTextArea textarea:focus {
+            border-color: var(--accent-purple) !important;
+            box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.2) !important;
+        }
+
+        /* Select boxes */
+        .stSelectbox > div > div,
+        .stMultiSelect > div > div {
+            background-color: var(--bg-tertiary) !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border-radius: 10px !important;
+            color: var(--text-primary) !important;
+        }
+
+        /* Dividers */
+        hr {
+            margin: 2.5rem 0;
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(192, 132, 252, 0.3), transparent);
+        }
+
+        /* Expanders */
+        .streamlit-expanderHeader {
+            background-color: var(--card-bg) !important;
+            border: 1px solid rgba(255, 255, 255, 0.05) !important;
+            border-radius: 10px !important;
+            color: var(--text-primary) !important;
+            font-weight: 600 !important;
+        }
+
+        .streamlit-expanderHeader:hover {
+            background-color: var(--bg-tertiary) !important;
+            border-color: rgba(192, 132, 252, 0.3) !important;
+        }
+
+        .streamlit-expanderContent {
+            background-color: var(--card-bg) !important;
+            border: 1px solid rgba(255, 255, 255, 0.05) !important;
+            border-top: none !important;
+            border-radius: 0 0 10px 10px !important;
+        }
+
+        /* Form styling */
+        [data-testid="stForm"] {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: var(--shadow-card);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Success/Error messages in forms */
+        .stSuccess, .stError, .stWarning, .stInfo {
+            border-radius: 10px !important;
+            padding: 1rem 1.25rem !important;
+        }
+
+        /* Labels */
+        label {
+            color: var(--text-primary) !important;
+            font-weight: 600 !important;
+        }
+
+        /* Remove default streamlit branding colors */
+        .stApp header {
+            background: transparent !important;
+        }
+    </style>
+""", unsafe_allow_html=True)
 
 api = APIClient()
 
-page_header("Analyst Notes Submission", "Submit due diligence findings, interview transcripts, and data room summaries")
+# Hero Section
+st.markdown("""
+    <div class="hero-section">
+        <div class="hero-content">
+            <h1 class="hero-title">📝 Analyst Notes Submission</h1>
+            <p class="hero-subtitle">Submit due diligence findings, interview transcripts, and data room summaries to enhance AI-powered investment assessments</p>
+        </div>
+    </div>
+""", unsafe_allow_html=True)
 
 # ── Evidence Indexing Pipeline ────────────────────────────────────────────────
 
-st.subheader("Evidence Indexing Pipeline")
+st.markdown('<div class="section-title">Evidence Indexing Pipeline</div>', unsafe_allow_html=True)
 st.caption("Fetch latest CS2 signals and index into ChromaDB for RAG search.")
 
 DAG_ID = "evidence_indexing_nightly"
@@ -76,24 +475,26 @@ with col_status:
         st.caption("No previous runs found.")
 
 # ── Company Selection ──────────────────────────────────────────────────────
-st.subheader("Select Company")
+st.markdown('<div class="section-title">Select Company</div>', unsafe_allow_html=True)
 
 col1, col2 = st.columns([1, 3])
 with col1:
     ticker = st.text_input("Ticker", placeholder="JPM", key="ticker").upper()
 
-if not ticker:
-    st.info("Enter a company ticker to begin")
-    st.stop()
-
-# Fetch company
-company = api.get_company_by_ticker(ticker)
-if not company:
-    st.error(f"Company {ticker} not found")
-    st.stop()
-
 with col2:
-    st.success(f"{company['name']} ({ticker})")
+    if not ticker:
+        st.write("")
+        st.info("Enter a company ticker to begin")
+    else:
+        company = api.get_company_by_ticker(ticker)
+        if not company:
+            st.error(f"Company {ticker} not found")
+            st.stop()
+        else:
+            st.success(f"{company['name']} ({ticker})")
+
+if not ticker:
+    st.stop()
 
 st.divider()
 
@@ -113,7 +514,7 @@ assessor = st.session_state.get("user_email", "analyst@firm.com")
 # ══════════════════════════════════════════════════════════════════════════
 
 with tab1:
-    st.subheader("Submit Interview Transcript")
+    st.markdown("### 🎤 Submit Interview Transcript")
     
     with st.form("interview_form"):
         interviewee = st.text_input(
@@ -181,7 +582,7 @@ with tab1:
 # ══════════════════════════════════════════════════════════════════════════
 
 with tab2:
-    st.subheader("Submit DD Finding / Red Flag")
+    st.markdown("### 🔍 Submit DD Finding / Red Flag")
     
     with st.form("dd_finding_form"):
         finding_title = st.text_input(
@@ -255,7 +656,7 @@ with tab2:
 # ══════════════════════════════════════════════════════════════════════════
 
 with tab3:
-    st.subheader("Submit Data Room Document Summary")
+    st.markdown("### 📂 Submit Data Room Document Summary")
     
     with st.form("data_room_form"):
         doc_name = st.text_input(
@@ -317,7 +718,7 @@ with tab3:
 # ══════════════════════════════════════════════════════════════════════════
 
 with tab4:
-    st.subheader("Submit Management Meeting Notes")
+    st.markdown("### 📋 Submit Management Meeting Notes")
     
     with st.form("meeting_form"):
         meeting_title = st.text_input(
@@ -377,45 +778,84 @@ with tab4:
 # ══════════════════════════════════════════════════════════════════════════
 # VIEW EXISTING NOTES
 # ══════════════════════════════════════════════════════════════════════════
+import re
 
 st.divider()
-st.subheader("Existing Analyst Notes")
+st.markdown('<div class="section-title">Existing Analyst Notes</div>', unsafe_allow_html=True)
 
-if st.button("Load Notes for This Company"):
+if st.button("Load Notes for This Company", type="primary"):
     with st.spinner("Loading notes..."):
         try:
             notes_data = api.get_analyst_notes(company["id"])
 
             if not notes_data or "total_notes" not in notes_data:
-                st.error("Failed to load notes: No response from API")
+                st.error("Failed to load notes — no response from API.")
+
             elif notes_data["total_notes"] == 0:
                 st.info("No analyst notes submitted yet for this company.")
+
             else:
-                st.success(f"Found {notes_data['total_notes']} notes")
-                
+                st.success(f"Found {notes_data['total_notes']} note(s) for {ticker}")
+                st.markdown("")
+
+                SOURCE_ICON = {
+                    "interview_transcript": "🎤",
+                    "dd_finding":           "🔍",
+                    "data_room_summary":    "📂",
+                    "management_meeting":   "📋",
+                }
+                SEVERITY_BADGE = {
+                    "high":   "🔴 HIGH",
+                    "medium": "🟡 MEDIUM",
+                    "low":    "🟢 LOW",
+                }
+
                 for note in notes_data["notes"]:
-                    source_icon = {
-                        "interview_transcript": "",
-                        "dd_finding": "",
-                        "data_room_summary": "",
-                        "management_meeting": ""
-                    }.get(note["source_type"], "")
-                    
-                    with st.expander(f"{source_icon} {note['source_type']} - {note['dimension']}"):
-                        st.markdown(f"**Note ID:** `{note['note_id']}`")
-                        st.markdown(f"**Assessor:** {note['assessor']}")
-                        st.markdown(f"**Created:** {note['created_at']}")
-                        st.markdown(f"**Confidence:** {note['confidence']}")
-                        
+                    #icon       = SOURCE_ICON.get(note["source_type"], "📄")
+                    source_lbl = note["source_type"].replace("_", " ").title()
+                    dim_lbl    = note["dimension"].replace("_", " ").title()
+                    label      = f"  {source_lbl}  ·  {dim_lbl}"
+
+                    with st.expander(label, expanded=False):
+
+                        # ── Metadata row ──────────────────────────────────
+                        m1, m2, m3, m4 = st.columns(4)
+                        m1.markdown(f"**Assessor**  \n{note['assessor']}")
+                        m2.markdown(f"**Created**  \n{str(note['created_at'])[:10]}")
+                        m3.markdown(f"**Confidence**  \n{note['confidence']}")
+                        m4.markdown(f"**Note ID**  \n`{note['note_id']}`")
+
                         if note.get("interviewee"):
                             st.markdown(f"**Interviewee:** {note['interviewee']}")
-                        
+
                         if note.get("severity"):
-                            severity_color = {"high": "🔴", "medium": "🟡", "low": "🟢"}
-                            st.markdown(f"**Severity:** {severity_color.get(note['severity'], '')} {note['severity']}")
-                        
-                        st.markdown("**Content:**")
-                        st.markdown(note["content"])
-                        
+                            badge = SEVERITY_BADGE.get(note["severity"], note["severity"].upper())
+                            st.markdown(f"**Severity:** {badge}")
+
+                        st.markdown("")
+
+                        # ── Content box ───────────────────────────────────
+                        raw     = note.get("content", "")
+                        clean   = re.sub(r"<[^>]+>", " ", raw)
+                        clean   = re.sub(r"\s+", " ", clean).strip()
+
+                        st.markdown(
+                            f"""
+                            <div style="
+                                background: #1e293b;
+                                border-left: 3px solid #c084fc;
+                                border-radius: 0 10px 10px 0;
+                                padding: 1rem 1.25rem;
+                                color: #cbd5e1;
+                                font-size: 0.9rem;
+                                line-height: 1.8;
+                                word-wrap: break-word;
+                                overflow-wrap: break-word;
+                                white-space: normal;
+                            ">{clean}</div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+
         except Exception as e:
             st.error(f"Failed to load notes: {str(e)}")
