@@ -8,16 +8,335 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from streamlit_ui.utils.api_client import APIClient
-from streamlit_ui.utils.theme import apply_page_theme, page_header
 
-st.set_page_config(page_title="Collection Dashboard", layout="wide")
+st.set_page_config(
+    page_title="Collection Dashboard - PE Org-AI-R",
+    page_icon="📊",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
 
-apply_page_theme()
+# Modern Dark Theme Styling (Same as home page)
+st.markdown("""
+    <style>
+        /* Dark Theme Color Palette */
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --card-bg: #1e293b;
+            --card-hover: #334155;
+
+            --gradient-purple: linear-gradient(135deg, #c084fc 0%, #8b5cf6 100%);
+            --gradient-pink: linear-gradient(135deg, #ec4899 0%, #be185d 100%);
+            --gradient-cyan: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+            --gradient-emerald: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            --gradient-hero: linear-gradient(135deg, #8b5cf6 0%, #ec4899 50%, #06b6d4 100%);
+
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+
+            --accent-purple: #c084fc;
+            --accent-pink: #ec4899;
+            --accent-cyan: #06b6d4;
+            --accent-emerald: #10b981;
+
+            --shadow-glow: 0 0 20px rgba(192, 132, 252, 0.3);
+            --shadow-glow-pink: 0 0 20px rgba(236, 72, 153, 0.3);
+            --shadow-glow-cyan: 0 0 20px rgba(6, 182, 212, 0.3);
+            --shadow-card: 0 8px 16px rgba(0, 0, 0, 0.4);
+            --shadow-card-hover: 0 12px 24px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Main App Background */
+        .stApp {
+            background: var(--bg-primary);
+            background-image:
+                radial-gradient(at 0% 0%, rgba(139, 92, 246, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(236, 72, 153, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(6, 182, 212, 0.1) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, rgba(139, 92, 246, 0.1) 0px, transparent 50%);
+        }
+
+        .main .block-container {
+            padding: 1.5rem 2rem 3rem 2rem;
+            max-width: 1400px;
+        }
+
+        /* Hero Section */
+        .hero-section {
+            background: var(--gradient-hero);
+            padding: 3.5rem 2.5rem;
+            border-radius: 24px;
+            margin-bottom: 2.5rem;
+            box-shadow: var(--shadow-card);
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .hero-section::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: repeating-linear-gradient(
+                45deg,
+                transparent,
+                transparent 10px,
+                rgba(255, 255, 255, 0.03) 10px,
+                rgba(255, 255, 255, 0.03) 20px
+            );
+            animation: shimmer 20s linear infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-50%) translateY(-50%) rotate(0deg); }
+            100% { transform: translateX(-50%) translateY(-50%) rotate(360deg); }
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero-title {
+            color: white;
+            font-size: 3rem;
+            font-weight: 800;
+            margin: 0 0 0.75rem 0;
+            letter-spacing: -1px;
+            text-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            background: linear-gradient(to right, #ffffff, #f0f9ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero-subtitle {
+            color: rgba(255, 255, 255, 0.95);
+            font-size: 1.15rem;
+            font-weight: 400;
+            margin: 0;
+            line-height: 1.7;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Section Headers */
+        .section-title {
+            color: var(--text-primary);
+            font-size: 1.85rem;
+            font-weight: 800;
+            margin: 3rem 0 1.5rem 0;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 5px;
+            height: 32px;
+            background: var(--gradient-purple);
+            border-radius: 3px;
+            box-shadow: var(--shadow-glow);
+        }
+
+        /* Modern Card Component */
+        .modern-card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 1.75rem;
+            box-shadow: var(--shadow-card);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            height: 100%;
+        }
+
+        .modern-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-card-hover);
+            border-color: rgba(192, 132, 252, 0.3);
+        }
+
+        /* Metric Cards with Gradients */
+        .metric-card {
+            background: var(--gradient-purple);
+            border-radius: 20px;
+            padding: 2rem 1.75rem;
+            box-shadow: var(--shadow-card);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            position: relative;
+            overflow: hidden;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-6px) scale(1.02);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .metric-card:hover::before {
+            opacity: 1;
+        }
+
+        .metric-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            opacity: 0.95;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 0.75rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin: 0;
+            position: relative;
+            z-index: 1;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Text styling */
+        h1, h2, h3, h4, h5, h6 {
+            color: var(--text-primary) !important;
+        }
+
+        p, span, div {
+            color: var(--text-secondary);
+        }
+
+        /* DataFrames */
+        .dataframe {
+            border-radius: 16px !important;
+            overflow: hidden !important;
+            box-shadow: var(--shadow-card);
+            background: var(--card-bg) !important;
+            border: 1px solid rgba(255, 255, 255, 0.05) !important;
+        }
+
+        /* Streamlit metric override */
+        [data-testid="stMetricValue"] {
+            color: var(--text-primary) !important;
+        }
+
+        [data-testid="stMetricLabel"] {
+            color: var(--text-secondary) !important;
+        }
+
+        /* Buttons */
+        .stButton > button {
+            border-radius: 12px;
+            font-weight: 700;
+            background: var(--gradient-purple);
+            color: white;
+            border: none;
+            padding: 0.65rem 1.75rem;
+            transition: all 0.3s ease;
+            box-shadow: var(--shadow-card);
+        }
+
+        .stButton > button:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-glow);
+        }
+
+        /* Caption text */
+        .stCaption {
+            color: var(--text-muted) !important;
+        }
+
+        /* Sidebar Styling */
+        [data-testid="stSidebar"] {
+            background: var(--bg-secondary);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Dividers */
+        hr {
+            margin: 2.5rem 0;
+            border: none;
+            height: 1px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Info/Warning/Success boxes */
+        .stAlert {
+            border-radius: 16px;
+            border: none;
+            box-shadow: var(--shadow-card);
+            background: var(--card-bg) !important;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Multiselect */
+        .stMultiSelect > div > div {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+        }
+
+        /* Progress bar */
+        .stProgress > div > div {
+            background: var(--gradient-purple);
+        }
+
+        /* Expander */
+        .streamlit-expanderHeader {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            color: var(--text-primary);
+        }
+
+        /* Container borders */
+        [data-testid="stVerticalBlock"] > [data-testid="stVerticalBlock"] {
+            background-color: var(--card-bg);
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+    </style>
+""", unsafe_allow_html=True)
 
 # Initialize API client
 api = APIClient()
 
-page_header("Evidence Collection Dashboard", "Run signal collection pipelines for target companies")
+# Hero Section
+st.markdown("""
+    <div class="hero-section">
+        <div class="hero-content">
+            <h1 class="hero-title">Evidence Collection Dashboard</h1>
+            <p class="hero-subtitle">Run signal collection pipelines for target companies — Automated signal gathering across technology hiring, innovation activity, digital presence, and leadership indicators</p>
+        </div>
+    </div>
+""", unsafe_allow_html=True)
 
 # Target companies configuration
 TARGET_COMPANIES = {
@@ -39,7 +358,7 @@ TARGET_COMPANIES = {
 
 
 # Collection controls
-st.subheader("Collection Settings")
+st.markdown('<div class="section-title">Collection Settings</div>', unsafe_allow_html=True)
 
 col1, col2 = st.columns([3, 1])
 
@@ -63,7 +382,7 @@ with col1:
         selected_tickers = [opt.split(" - ")[0] for opt in selected_companies]
 
 with col2:
-    st.write("") 
+    st.markdown("<div style='padding-top: 28px;'>", unsafe_allow_html=True)
     
     if st.button("Start", type="primary", use_container_width=True):
         if selected_tickers:
@@ -75,35 +394,75 @@ with col2:
 
 
 
-st.subheader("Signal Categories Collected")
+st.markdown('<div class="section-title">Signal Categories Collected</div>', unsafe_allow_html=True)
 
 col1, col2, col3, col4 = st.columns(4)
 
 with col1:
-    st.markdown("**Technology Hiring**")
-    st.caption(" Weight: 30%")
-    st.caption("✓ Job postings analysis")
+    st.markdown("""
+        <div class="modern-card">
+            <h4 style="color: var(--text-primary); margin: 0 0 0.5rem 0; font-size: 1.1rem; font-weight: 700;">
+                💼 Technology Hiring
+            </h4>
+            <p style="color: var(--accent-purple); font-size: 0.85rem; margin: 0.25rem 0; font-weight: 600;">
+                Weight: 30%
+            </p>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin: 0.5rem 0 0 0;">
+                ✓ Job postings analysis
+            </p>
+        </div>
+    """, unsafe_allow_html=True)
 
 with col2:
-    st.markdown("**Innovation Activity**")
-    st.caption(" Weight: 25%")
-    st.caption("✓ Patent filings (Google Patents)")
+    st.markdown("""
+        <div class="modern-card">
+            <h4 style="color: var(--text-primary); margin: 0 0 0.5rem 0; font-size: 1.1rem; font-weight: 700;">
+                💡 Innovation Activity
+            </h4>
+            <p style="color: var(--accent-pink); font-size: 0.85rem; margin: 0.25rem 0; font-weight: 600;">
+                Weight: 25%
+            </p>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin: 0.5rem 0 0 0;">
+                ✓ Patent filings (Google Patents)
+            </p>
+        </div>
+    """, unsafe_allow_html=True)
 
 with col3:
-    st.markdown("**Digital Presence**")
-    st.caption(" Weight: 25%")
-    st.caption("✓ Tech stack scraping")
+    st.markdown("""
+        <div class="modern-card">
+            <h4 style="color: var(--text-primary); margin: 0 0 0.5rem 0; font-size: 1.1rem; font-weight: 700;">
+                🌐 Digital Presence
+            </h4>
+            <p style="color: var(--accent-cyan); font-size: 0.85rem; margin: 0.25rem 0; font-weight: 600;">
+                Weight: 25%
+            </p>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin: 0.5rem 0 0 0;">
+                ✓ Tech stack scraping
+            </p>
+        </div>
+    """, unsafe_allow_html=True)
 
 with col4:
-    st.markdown("**Leadership Signals**")
-    st.caption(" Weight: 20%")
-    st.caption("✓ Executive AI backgrounds")
+    st.markdown("""
+        <div class="modern-card">
+            <h4 style="color: var(--text-primary); margin: 0 0 0.5rem 0; font-size: 1.1rem; font-weight: 700;">
+                👔 Leadership Signals
+            </h4>
+            <p style="color: var(--accent-emerald); font-size: 0.85rem; margin: 0.25rem 0; font-weight: 600;">
+                Weight: 20%
+            </p>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin: 0.5rem 0 0 0;">
+                ✓ Executive AI backgrounds
+            </p>
+        </div>
+    """, unsafe_allow_html=True)
 
 st.divider()
 
 # Collection progress
 if st.session_state.get("collection_running"):
-    st.subheader("Collection in Progress...")
+    st.markdown('<div class="section-title">Collection in Progress...</div>', unsafe_allow_html=True)
     
     # Initialize progress tracking
     if "collection_progress" not in st.session_state:
@@ -227,7 +586,7 @@ if st.session_state.get("collection_running"):
     
     
     # Results table
-    st.subheader(" Collection Results")
+    st.markdown('<div class="section-title">Collection Results</div>', unsafe_allow_html=True)
     
     results_data = []
     for ticker, result in st.session_state.collection_results.items():
@@ -249,24 +608,51 @@ if st.session_state.get("collection_running"):
         })
     
     results_df = pd.DataFrame(results_data)
-    
-    # Style the dataframe
-    def color_status(val):
-        if '✅' in str(val):
-            return 'background-color: #d4edda'
-        elif '⚠️' in str(val):
-            return 'background-color: #fff3cd'
-        elif '❌' in str(val):
-            return 'background-color: #f8d7da'
-        return ''
-    
-    styled_df = results_df.style.applymap(color_status, subset=['Status'])
-    
+
+    # Style the dataframe with dark theme colors
+    styled_df = results_df.style.set_properties(**{
+        'background-color': '#1e293b',
+        'color': '#cbd5e1',
+        'border-color': '#334155'
+    }).set_table_styles([
+        {'selector': 'thead th', 'props': [
+            ('background-color', '#334155'),
+            ('color', '#c084fc'),
+            ('font-weight', '700'),
+            ('font-size', '0.85rem'),
+            ('text-transform', 'uppercase'),
+            ('letter-spacing', '0.05em'),
+            ('border', 'none'),
+            ('padding', '0.75rem 1rem'),
+        ]},
+        {'selector': 'tbody tr:hover', 'props': [
+            ('background-color', '#334155'),
+        ]},
+        {'selector': 'tbody td', 'props': [
+            ('padding', '0.65rem 1rem'),
+            ('border-bottom', '1px solid #334155'),
+        ]},
+        {'selector': '', 'props': [
+            ('border-radius', '16px'),
+            ('overflow', 'hidden'),
+            ('width', '100%'),
+        ]},
+    ]).applymap(
+        lambda v: 'color: #10b981; font-weight: 700;' if '✅' in str(v) else (
+                  'color: #f59e0b; font-weight: 700;' if '⚠️' in str(v) else (
+                  'color: #ef4444; font-weight: 700;' if '❌' in str(v) else '')),
+        subset=['Status']
+    ).applymap(
+        lambda v: 'color: #06b6d4; font-weight: 600;' if str(v).replace('.', '').isdigit() and float(v) > 50
+                  else ('color: #f59e0b;' if str(v).replace('.', '').isdigit() else ''),
+        subset=['Tech Hiring', 'Innovation', 'Digital', 'Leadership', 'Composite']
+    )
+
     st.dataframe(styled_df, use_container_width=True, hide_index=True)
     
     # Summary statistics
-   
-    st.subheader("Collection Summary")
+
+    st.markdown('<div class="section-title">Collection Summary</div>', unsafe_allow_html=True)
     
     col1, col2, col3, col4 = st.columns(4)
     
@@ -293,18 +679,21 @@ if st.session_state.get("collection_running"):
     st.divider()
     with st.expander("View Collection Logs", expanded=False):
         for log in st.session_state.collection_logs:
-            # Color code logs
             if '✅' in log:
-                st.success(log)
+                color = "#10b981"
             elif '⚠️' in log:
-                st.warning(log)
+                color = "#f59e0b"
             elif '❌' in log:
-                st.error(log)
+                color = "#ef4444"
             elif '⏳' in log:
-                st.info(log)
+                color = "#06b6d4"
             else:
-                st.text(log)
-    
+                color = "#cbd5e1"
+            st.markdown(
+                f'<p style="color:{color}; font-size:0.85rem; '
+                f'font-family:monospace; margin:0.2rem 0;">{log}</p>',
+                unsafe_allow_html=True
+            )
     # Export options
     st.divider()
 
