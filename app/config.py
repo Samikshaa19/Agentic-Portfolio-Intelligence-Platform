@@ -3,6 +3,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
 import os
 
+_ENV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env")
+_ENV_PATH = os.path.normpath(_ENV_PATH)
 
 class Settings(BaseSettings):
     """
@@ -49,8 +51,10 @@ class Settings(BaseSettings):
     APP_VERSION: str = Field("1.0.0", description="App version string")
 
     # This tells Pydantic Settings to load from .env if it exists
+    
+
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=_ENV_PATH,
         env_file_encoding="utf-8",
         extra="ignore",  # ignore unknown env vars (safe)
     )
