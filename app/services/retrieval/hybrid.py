@@ -63,17 +63,30 @@ class RetrievedDocument:
 class HybridRetriever:
 
     def __init__(self, dense_weight: float = 0.6, sparse_weight: float = 0.4, rrf_k: int = 60,persist_dir: str = "./chroma_data",):
+        import logging
+        _log = logging.getLogger(__name__)
+
         # dense index setup (ChromaDB + SentenceTransformer)
-        
-        self._encoder   = SentenceTransformer("all-MiniLM-L6-v2")
-        self._chroma    = chromadb.PersistentClient(
-            path=persist_dir,
-            settings=Settings(anonymized_telemetry=False),
-        )
-        self._collection = self._chroma.get_or_create_collection(
-            name="pe_evidence",
-            metadata={"hnsw:space": "cosine"},
-        )
+        try:
+            # Pass device='cpu' explicitly to avoid PyTorch 2.x meta-tensor error:
+            # "Cannot copy out of meta tensor; no data!"
+            self._encoder = SentenceTransformer("all-MiniLM-L6-v2", device="cpu")
+        except Exception as e:
+            _log.error(f"HybridRetriever: SentenceTransformer load failed: {e}")
+            raise RuntimeError(f"SentenceTransformer initialization failed: {e}") from e
+
+        try:
+            self._chroma = chromadb.PersistentClient(
+                path=persist_dir,
+                settings=Settings(anonymized_telemetry=False),
+            )
+            self._collection = self._chroma.get_or_create_collection(
+                name="pe_evidence",
+                metadata={"hnsw:space": "cosine"},
+            )
+        except Exception as e:
+            _log.error(f"HybridRetriever: ChromaDB init failed at '{persist_dir}': {e}")
+            raise RuntimeError(f"ChromaDB initialization failed at '{persist_dir}': {e}") from e
 
         # BM25 sparse index storage
         self.dense_weight  = dense_weight
@@ -83,12 +96,16 @@ class HybridRetriever:
         self._corpus   = []
         self._doc_ids  = []
         self._metadata = []
-        existing = self._collection.get(include=["documents", "metadatas"])
-        if existing["documents"]:
-            self._corpus   = existing["documents"]
-            self._doc_ids  = existing["ids"]
-            self._metadata = existing["metadatas"]
-            self._bm25     = BM25Okapi([c.lower().split() for c in self._corpus])
+        try:
+            existing = self._collection.get(include=["documents", "metadatas"])
+            if existing["documents"]:
+                self._corpus   = existing["documents"]
+                self._doc_ids  = existing["ids"]
+                self._metadata = existing["metadatas"]
+                self._bm25     = BM25Okapi([c.lower().split() for c in self._corpus])
+        except Exception as e:
+            _log.warning(f"HybridRetriever: could not load existing docs from ChromaDB: {e}. Starting with empty index.")
+            # Non-fatal — start with empty BM25 index; documents will be re-indexed on next ingest
 
     def index_documents(self, documents: List[Dict[str, Any]]) -> int:
         contents  = [d["content"]          for d in documents]

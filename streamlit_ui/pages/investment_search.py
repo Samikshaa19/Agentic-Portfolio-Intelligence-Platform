@@ -20,19 +20,298 @@ from streamlit_ui.utils.shared import (
     DIMENSIONS, DIM_KEYS, DIM_KEY_TO_LABEL,
     confidence_chip,
 )
-from streamlit_ui.utils.theme import apply_page_theme, page_header
 
 st.set_page_config(
     page_title="Investment Search | Org-AI-R",
     layout="wide",
 )
 
-# Apply theme
-apply_page_theme()
+# ── Home.py Dark Theme ─────────────────────────────────────────────────────────
+st.markdown("""
+    <style>
+        /* Dark Theme Color Palette */
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --card-bg: #1e293b;
+            --card-hover: #334155;
+
+            --gradient-purple: linear-gradient(135deg, #c084fc 0%, #8b5cf6 100%);
+            --gradient-pink: linear-gradient(135deg, #ec4899 0%, #be185d 100%);
+            --gradient-cyan: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+            --gradient-emerald: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            --gradient-hero: linear-gradient(135deg, #8b5cf6 0%, #ec4899 50%, #06b6d4 100%);
+
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+
+            --accent-purple: #c084fc;
+            --accent-pink: #ec4899;
+            --accent-cyan: #06b6d4;
+            --accent-emerald: #10b981;
+
+            --shadow-glow: 0 0 20px rgba(192, 132, 252, 0.3);
+            --shadow-card: 0 8px 16px rgba(0, 0, 0, 0.4);
+            --shadow-card-hover: 0 12px 24px rgba(0, 0, 0, 0.5);
+        }
+
+        .stApp {
+            background: var(--bg-primary);
+            background-image:
+                radial-gradient(at 0% 0%, rgba(139, 92, 246, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(236, 72, 153, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(6, 182, 212, 0.1) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, rgba(139, 92, 246, 0.1) 0px, transparent 50%);
+        }
+
+        .main .block-container {
+            padding: 1.5rem 2rem 3rem 2rem;
+            max-width: 1400px;
+        }
+
+        /* Hero Section */
+        .hero-section {
+            background: var(--gradient-hero);
+            padding: 3.5rem 2.5rem;
+            border-radius: 24px;
+            margin-bottom: 2.5rem;
+            box-shadow: var(--shadow-card);
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .hero-section::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: repeating-linear-gradient(
+                45deg, transparent, transparent 10px,
+                rgba(255,255,255,0.03) 10px, rgba(255,255,255,0.03) 20px
+            );
+            animation: shimmer 20s linear infinite;
+        }
+
+        @keyframes shimmer {
+            0%   { transform: translateX(-50%) translateY(-50%) rotate(0deg); }
+            100% { transform: translateX(-50%) translateY(-50%) rotate(360deg); }
+        }
+
+        .hero-content { position: relative; z-index: 1; }
+
+        .hero-title {
+            color: white;
+            font-size: 3rem;
+            font-weight: 800;
+            margin: 0 0 0.75rem 0;
+            letter-spacing: -1px;
+            text-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            background: linear-gradient(to right, #ffffff, #f0f9ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero-subtitle {
+            color: rgba(255,255,255,0.95);
+            font-size: 1.15rem;
+            font-weight: 400;
+            margin: 0;
+            line-height: 1.7;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        /* Section Titles */
+        .section-title {
+            color: var(--text-primary);
+            font-size: 1.45rem;
+            font-weight: 800;
+            margin: 1.5rem 0 1rem 0;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 5px;
+            height: 28px;
+            background: var(--gradient-purple);
+            border-radius: 3px;
+            box-shadow: var(--shadow-glow);
+            flex-shrink: 0;
+        }
+
+        /* Modern Card */
+        .modern-card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 1.75rem;
+            box-shadow: var(--shadow-card);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255,255,255,0.05);
+            backdrop-filter: blur(10px);
+        }
+
+        .modern-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-card-hover);
+            border-color: rgba(192,132,252,0.3);
+        }
+
+        /* Sidebar */
+        [data-testid="stSidebar"] {
+            background: var(--bg-secondary);
+            border-right: 1px solid rgba(255,255,255,0.05);
+        }
+
+        [data-testid="stSidebar"] * { color: var(--text-primary) !important; }
+
+        .sidebar-title {
+            background: var(--gradient-hero);
+            color: white;
+            padding: 2rem 1.25rem;
+            margin: -1rem -1rem 1.5rem -1rem;
+            border-radius: 0;
+            text-align: center;
+            box-shadow: var(--shadow-glow);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .sidebar-title::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(45deg, transparent 30%, rgba(255,255,255,0.1) 50%, transparent 70%);
+            animation: shine 3s infinite;
+        }
+
+        @keyframes shine {
+            0%, 100% { transform: translateX(-100%); }
+            50%       { transform: translateX(100%); }
+        }
+
+        .sidebar-title h2 {
+            margin: 0;
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: white;
+            position: relative;
+            z-index: 1;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        .sidebar-title p {
+            margin: 0.5rem 0 0 0;
+            font-size: 0.85rem;
+            opacity: 0.95;
+            color: rgba(255,255,255,0.95);
+            position: relative;
+            z-index: 1;
+        }
+
+        .sidebar-stat {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 1.25rem;
+            margin: 0.75rem 0;
+            box-shadow: var(--shadow-card);
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: all 0.3s ease;
+        }
+
+        .sidebar-stat:hover {
+            transform: translateX(4px);
+            border-color: rgba(192,132,252,0.3);
+        }
+
+        /* Inputs & selects */
+        .stTextInput > div > div > input,
+        .stSelectbox > div > div,
+        .stNumberInput > div > div > input {
+            background: var(--bg-secondary) !important;
+            border: 1px solid rgba(255,255,255,0.1) !important;
+            border-radius: 12px !important;
+            color: var(--text-primary) !important;
+        }
+
+        input::placeholder { color: rgba(255,255,255,0.4) !important; }
+
+        /* Buttons */
+        .stButton > button {
+            border-radius: 12px;
+            font-weight: 700;
+            background: var(--gradient-purple);
+            color: white !important;
+            border: none;
+            padding: 0.65rem 1.75rem;
+            transition: all 0.3s ease;
+            box-shadow: var(--shadow-card);
+        }
+
+        .stButton > button:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-glow);
+        }
+
+        /* Tabs */
+        .stTabs [data-baseweb="tab-list"] {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 4px;
+            gap: 4px;
+        }
+
+        .stTabs [data-baseweb="tab"] {
+            border-radius: 10px;
+            color: var(--text-muted) !important;
+            font-weight: 600;
+            padding: 0.6rem 1.25rem;
+        }
+
+        .stTabs [aria-selected="true"] {
+            background: var(--gradient-purple) !important;
+            color: white !important;
+        }
+
+        /* Metric */
+        [data-testid="stMetricValue"] { color: var(--text-primary) !important; }
+        [data-testid="stMetricLabel"] { color: var(--text-secondary) !important; }
+
+        /* Alerts */
+        .stAlert {
+            border-radius: 16px;
+            background: var(--card-bg) !important;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        /* Hide top bar */
+        header[data-testid="stHeader"] { background: transparent !important; }
+
+        /* Caption */
+        .stCaption { color: var(--text-muted) !important; }
+
+        /* Headings */
+        h1, h2, h3, h4, h5, h6 { color: var(--text-primary) !important; }
+        p, span, div { color: var(--text-secondary); }
+    </style>
+""", unsafe_allow_html=True)
 
 api = APIClient()
 
-# ── Shared constants ──────────────────────────────────────────────────────────
+# ── Companies loader (module-level for stable cache) ──────────────────────────
+@st.cache_data(ttl=300)
+def load_companies():
+    data = api.get_companies(page_size=100)
+    if data and "items" in data:
+        return {c["ticker"]: c for c in data["items"]}
+    return {}
+
+# ── Shared constants ───────────────────────────────────────────────────────────
 SAMPLE_QUESTION_TEMPLATES = [
     "What are the main AI governance risks for {company}?",
     "How strong is {company}'s ML talent pipeline?",
@@ -53,7 +332,7 @@ DIM_ICONS = {
 }
 
 
-# ── Shared result renderer ────────────────────────────────────────────────────
+# ── Shared result renderer ─────────────────────────────────────────────────────
 def _render_result(r: dict, show_dimension: bool = True) -> None:
     import re
     score       = r.get("score", 0)
@@ -103,21 +382,54 @@ def _render_result(r: dict, show_dimension: bool = True) -> None:
             )
     st.markdown("")
 
-# ── Header ────────────────────────────────────────────────────────────────────
-page_header("Investment Search", "Search investment evidence across portfolio companies")
 
-# ── Shared company selector ───────────────────────────────────────────────────
+# ── Sidebar ────────────────────────────────────────────────────────────────────
+with st.sidebar:
+    st.markdown("""
+        <div class="sidebar-title">
+            <h2>🔎 Investment Search</h2>
+            <p>Evidence retrieval across all AI-readiness dimensions</p>
+        </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("""
+        <div class="sidebar-stat">
+            <div style="font-size:0.8rem;color:#94a3b8;font-weight:600;text-transform:uppercase;
+                        letter-spacing:0.5px;margin-bottom:0.5rem;">About</div>
+            <div style="font-size:0.85rem;color:#cbd5e1;line-height:1.6;">
+                Search evidence across 7 AI-readiness dimensions using natural language or structured queries.
+            </div>
+        </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("""
+        <div class="sidebar-stat">
+            <div style="font-size:0.8rem;color:#94a3b8;font-weight:600;text-transform:uppercase;
+                        letter-spacing:0.5px;margin-bottom:0.5rem;">Tabs</div>
+            <div style="font-size:0.85rem;color:#cbd5e1;line-height:1.8;">
+                💬 <b>Investment Q&A</b> — Free-form questions<br>
+                📋 <b>IC Meeting Prep</b> — All 7 dimensions at once<br>
+                🔎 <b>Dimension Deep Dive</b> — Single dimension focus
+            </div>
+        </div>
+    """, unsafe_allow_html=True)
+
+
+# ── Hero Header ────────────────────────────────────────────────────────────────
+st.markdown("""
+    <div class="hero-section">
+        <div class="hero-content">
+            <div class="hero-title">Investment Search</div>
+            <div class="hero-subtitle">Search investment evidence across portfolio companies</div>
+        </div>
+    </div>
+""", unsafe_allow_html=True)
+
+
+# ── Shared company selector ────────────────────────────────────────────────────
 with st.container():
     col_company, col_info = st.columns([2, 3])
     with col_company:
-        # Load companies for dropdown
-        @st.cache_data(ttl=300)
-        def load_companies():
-            data = api.get_companies(page_size=100)
-            if data and "items" in data:
-                return {c["ticker"]: c for c in data["items"]}
-            return {}
-
         companies = load_companies()
         ticker_options = list(companies.keys()) if companies else []
 
@@ -135,8 +447,7 @@ with st.container():
             st.warning("Select a company to enable search.")
 
 
-
-# ── Tabs ──────────────────────────────────────────────────────────────────────
+# ── Tabs ───────────────────────────────────────────────────────────────────────
 tab1, tab2, tab3 = st.tabs([
     "💬  Investment Q&A",
     "📋  IC Meeting Prep",
@@ -149,7 +460,7 @@ tab1, tab2, tab3 = st.tabs([
 # GET /api/v1/search  (natural language, optional dimension filter)
 # ─────────────────────────────────────────────────────────────────────────────
 with tab1:
-    st.subheader("Investment Q&A")
+    st.markdown('<div class="section-title">💬 Investment Q&A</div>', unsafe_allow_html=True)
     st.caption("Ask natural-language questions about company AI readiness scores.")
 
     # Sample question chips
@@ -163,9 +474,7 @@ with tab1:
         for i, (col, q) in enumerate(zip(sample_cols, sample_questions)):
             with col:
                 if st.button(q, key=f"sample_{i}", use_container_width=True):
-                    # Directly set the text_input's session state value
                     st.session_state.tab1_query = q
-                    st.rerun()
     else:
         st.caption("Select a company to see sample questions")
 
@@ -207,8 +516,7 @@ with tab1:
     if cache_key in st.session_state:
         results = st.session_state[cache_key]
         st.markdown(f"**{len(results)} result(s)** for: *{query}*")
-        
-        
+
         if not results:
             st.info("No evidence found. Try a broader query or remove the dimension filter.")
         else:
@@ -221,22 +529,22 @@ with tab1:
 # GET /api/v1/search/dimensions  (all 7 dimensions at once)
 # ─────────────────────────────────────────────────────────────────────────────
 with tab2:
-    st.subheader("IC Meeting Prep")
+    st.markdown('<div class="section-title">📋 IC Meeting Prep</div>', unsafe_allow_html=True)
     st.caption("One query — evidence retrieved across all 7 AI-readiness dimensions simultaneously.")
 
     col_q, col_k, col_btn2 = st.columns([4, 1, 1])
     with col_q:
-        st.markdown('<p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 4px;">Query</p>', unsafe_allow_html=True)
+        st.caption("Query")
         ic_query = st.text_input(
             "ic_query",
             placeholder="e.g. AI strategy and readiness for investment",
             label_visibility="collapsed",
         )
     with col_k:
-        st.markdown('<p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 4px;">Per dimension</p>', unsafe_allow_html=True)
+        st.caption("Per dimension")
         ic_top_k = st.number_input("ic_top_k", min_value=1, max_value=10, value=2, label_visibility="collapsed")
     with col_btn2:
-        st.markdown('<p style="font-size:12px;color:transparent;margin:0 0 4px;">.</p>', unsafe_allow_html=True)
+        st.markdown("<div style='padding-top:28px'/>", unsafe_allow_html=True)
         prep = st.button(
             "Prepare ▶",
             type="primary",
@@ -303,7 +611,7 @@ with tab2:
 # GET /api/v1/search  filtered by dimension
 # ─────────────────────────────────────────────────────────────────────────────
 with tab3:
-    st.subheader("Dimension Deep Dive")
+    st.markdown('<div class="section-title">🔎 Dimension Deep Dive</div>', unsafe_allow_html=True)
     st.caption("Focused search within a single dimension for detailed evidence analysis.")
 
     col_d, col_q3, col_k3, col_btn3 = st.columns([2, 3, 1, 1])
@@ -315,7 +623,7 @@ with tab3:
             key="deep_dim",
         )
     with col_q3:
-        st.markdown('<p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 4px;">Query</p>', unsafe_allow_html=True)
+        st.caption("Query")
         deep_query = st.text_input(
             "Query",
             placeholder=f"e.g. What evidence supports the {DIM_KEY_TO_LABEL.get(deep_dim, '')} score?",
@@ -323,10 +631,10 @@ with tab3:
             key="deep_query",
         )
     with col_k3:
-        st.markdown('<p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 4px;">Results</p>', unsafe_allow_html=True)
+        st.caption("Results")
         deep_k = st.number_input("deep_k", min_value=1, max_value=50, value=5, label_visibility="collapsed", key="deep_k")
     with col_btn3:
-        st.markdown('<p style="font-size:12px;color:transparent;margin:0 0 4px;">.</p>', unsafe_allow_html=True)
+        st.markdown("<div style='padding-top:28px'/>", unsafe_allow_html=True)
         dive = st.button("Search ▶", type="primary", use_container_width=True, disabled=not deep_query)
 
     deep_cache = f"deep_{selected_company_id}_{deep_dim}_{deep_query}_{deep_k}"

@@ -92,7 +92,16 @@ class PortfolioDataService:
         self._cs3 = CS3Client(base_url=api_url)
 
         # CS4: shared retriever + router (expensive to construct — share them)
-        self._retriever = HybridRetriever(persist_dir=chroma_dir)
+        # Retriever is only required for get_justification(); other features degrade gracefully.
+        try:
+            self._retriever = HybridRetriever(persist_dir=chroma_dir)
+        except Exception as e:
+            logger.warning(
+                "portfolio_data_service_retriever_unavailable",
+                error=str(e),
+                note="CS4 justification will be unavailable; all other features work normally.",
+            )
+            self._retriever = None
         self._router = ModelRouter()
 
         logger.info(
@@ -239,6 +248,10 @@ class PortfolioDataService:
         Generate a CS4 RAG justification for one dimension score.
         Used by MCP justification tool and dashboard justify panel.
         """
+        if self._retriever is None:
+            logger.warning("get_justification_unavailable_no_retriever", ticker=ticker, dimension=dimension)
+            return None
+
         company = await self._resolve_company(ticker)
         if company is None:
             return None
@@ -580,8 +593,14 @@ def get_portfolio_data_service(
     global _service
     if _service is None:
         logger.info("portfolio_data_service_creating_singleton", api_url=api_url, chroma_dir=chroma_dir)
-        _service = PortfolioDataService(api_url=api_url, chroma_dir=chroma_dir)
-        logger.info("portfolio_data_service_singleton_ready")
+        try:
+            _service = PortfolioDataService(api_url=api_url, chroma_dir=chroma_dir)
+            logger.info("portfolio_data_service_singleton_ready")
+        except Exception as e:
+            logger.error("portfolio_data_service_init_failed", error=str(e), chroma_dir=chroma_dir)
+            raise RuntimeError(
+                f"PortfolioDataService failed to initialize (chroma_dir='{chroma_dir}'): {e}"
+            ) from e
     return _service
 
 
