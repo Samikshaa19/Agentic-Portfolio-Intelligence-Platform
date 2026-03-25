@@ -8,6 +8,14 @@ from slowapi.errors import RateLimitExceeded
 from starlette.responses import Response
 from app.routers import due_diligence
 
+# ── FIX: Disable LiteLLM background logging to prevent "Task was destroyed" warnings ──
+import litellm
+litellm.suppress_debug_info = True
+litellm.set_verbose = False
+# Disable async logging worker that causes cleanup issues
+import os
+os.environ["LITELLM_LOG"] = "INFO"  # Reduce verbosity
+
 from app.routers import assessments, companies, dimension_scores, industries, health, documents, signal, scoring, search, justify, justify_stream, ic_prep, analyst_notes
 from app.errors import (
     http_exception_handler,
@@ -76,13 +84,26 @@ app.include_router(ic_prep.router, prefix="/api/v1")
 app.include_router(analyst_notes.router, prefix="/api/v1")  
 app.include_router(due_diligence.router, prefix="/api/v1")
 
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Cleanup litellm tasks on shutdown to prevent 'Task was destroyed' warnings."""
+    import asyncio
+    # Cancel any pending litellm logging tasks
+    tasks = [t for t in asyncio.all_tasks() if not t.done() and "litellm" in str(t)]
+    for task in tasks:
+        task.cancel()
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)
+
 @app.get("/")
 def root():
     return {"message": "PE Org-AI-R Platform is running"}
+
 @app.get("/metrics", include_in_schema=False)
 def metrics() -> Response:
     from prometheus_client import generate_latest, CONTENT_TYPE_LATEST, REGISTRY
     return Response(content=generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
+
 @app.get("/health")
 def health_check():
     return {"status": "ok"}

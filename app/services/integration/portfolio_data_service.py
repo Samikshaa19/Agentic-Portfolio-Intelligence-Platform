@@ -571,12 +571,21 @@ def get_portfolio_data_service(
     """
     Return the singleton PortfolioDataService.
     Call this everywhere instead of constructing directly.
+
+    PERFORMANCE NOTE (CS5):
+    This singleton is expensive to initialize (~2-5s due to ChromaDB + ModelRouter).
+    The Streamlit UI now stores this in session_state to persist across reruns.
+    For non-Streamlit contexts (FastAPI, scripts), this module-level singleton works fine.
     """
     global _service
     if _service is None:
+        logger.info("portfolio_data_service_creating_singleton", api_url=api_url, chroma_dir=chroma_dir)
         _service = PortfolioDataService(api_url=api_url, chroma_dir=chroma_dir)
+        logger.info("portfolio_data_service_singleton_ready")
     return _service
 
 
 # Spec-compatible alias
-portfolio_data_service = get_portfolio_data_service()
+# NOTE: This eager initialization is commented out to avoid loading ChromaDB on module import.
+# Call get_portfolio_data_service() explicitly when needed.
+# portfolio_data_service = get_portfolio_data_service()
