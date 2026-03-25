@@ -43,13 +43,16 @@ _spec = importlib.util.spec_from_file_location("pe_mcp_server", _server_path)
 _server = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_server)
 
-get_company          = _server.get_company
-get_assessment       = _server.get_assessment
-get_dimension_scores = _server.get_dimension_scores
-get_evidence         = _server.get_evidence
-get_justification    = _server.get_justification
-get_portfolio        = _server.get_portfolio
-mcp                  = _server.mcp
+get_company           = _server.get_company
+get_assessment        = _server.get_assessment
+get_dimension_scores  = _server.get_dimension_scores
+get_evidence          = _server.get_evidence
+get_justification     = _server.get_justification
+get_portfolio         = _server.get_portfolio
+project_ebitda_impact = _server.project_ebitda_impact
+run_gap_analysis      = _server.run_gap_analysis
+get_portfolio_summary = _server.get_portfolio_summary
+mcp                   = _server.mcp
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -219,8 +222,8 @@ class TestGetAssessment:
             )
             result = await get_assessment("NVDA")
 
-        assert result["ticker"] == "NVDA"
-        assert result["org_air_score"] == 72.5
+        assert result["company_id"] == "NVDA"
+        assert result["org_air"] == 72.5
         assert "dimension_scores" in result
 
     @pytest.mark.asyncio
@@ -362,16 +365,18 @@ class TestMCPRegistration:
     def test_server_has_name(self):
         assert mcp.name == "pe-org-air"
 
-    def test_all_6_tools_registered(self):
+    def test_all_9_tools_registered(self):
         # FastMCP exposes registered tools via ._tool_manager or similar;
         # simplest cross-version check: the decorated functions are callable
         for fn in [get_portfolio, get_company, get_assessment,
-                   get_evidence, get_justification, get_dimension_scores]:
+                   get_evidence, get_justification, get_dimension_scores,
+                   project_ebitda_impact, run_gap_analysis, get_portfolio_summary]:
             assert callable(fn), f"{fn.__name__} is not callable"
 
     def test_tool_docstrings_present(self):
         for fn in [get_portfolio, get_company, get_assessment,
-                   get_evidence, get_justification, get_dimension_scores]:
+                   get_evidence, get_justification, get_dimension_scores,
+                   project_ebitda_impact, run_gap_analysis, get_portfolio_summary]:
             assert fn.__doc__, f"{fn.__name__} has no docstring — agents need it"
 
 

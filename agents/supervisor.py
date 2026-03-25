@@ -128,7 +128,7 @@ async def supervisor_node(state: DueDiligenceState) -> Dict[str, Any]:
 
     # Priority 5 — Value creation (skipped for screening assessments)
     elif (not state.get("value_creation_plan")
-          and state["assessment_type"] != "screening"):
+          and state["assessment_type"] == "full"):
         logger.info("supervisor_routing", next="value_creator")
         return {**updates, "next_agent": "value_creator"}
 
