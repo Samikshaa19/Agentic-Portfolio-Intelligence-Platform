@@ -559,7 +559,7 @@ class PortfolioDataService:
                 return await cs1.get_company_context(ticker)
         except Exception as e:
             logger.error("resolve_company_failed", ticker=ticker, error=str(e))
-            return None
+            raise
 
 _service: Optional[PortfolioDataService] = None
 
