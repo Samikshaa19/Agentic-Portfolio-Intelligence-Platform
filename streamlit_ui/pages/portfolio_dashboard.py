@@ -216,7 +216,7 @@ def render_agentic_panel(ticker: str) -> None:
                 resp = requests.post(
                     f"{_api_base()}/due-diligence",
                     json={"company_id": ticker, "assessment_type": assessment_type},
-                    timeout=180,
+                    timeout=600,
                 )
                 resp.raise_for_status()
                 st.session_state[result_key] = resp.json()
