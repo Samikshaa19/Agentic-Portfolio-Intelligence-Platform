@@ -13,6 +13,7 @@ from typing import Any, Dict, List
 import structlog
 
 from agents.state import AgentMessage, DueDiligenceState
+from observability.metrics import track_agent
 import importlib.util
 from pathlib import Path
 _server_path = Path(__file__).parent.parent / "mcp" / "server.py"
@@ -73,61 +74,65 @@ def _unwrap(result) -> dict:
 
 class SecAgent:
     async def analyze(self, state: DueDiligenceState) -> Dict[str, Any]:
-        ticker = state["company_id"]
-        logger.info("sec_agent_started", ticker=ticker)
-        findings: List[Dict] = []
-        risk_flags: List[str] = []
-        ai_mentions = 0
-        sec_sections = ["sec_item_1_business", "sec_item_1a_risk_factors", "sec_item_7_mda"]
-        section_to_dimensions = {
-            "sec_item_1_business":      ["use_case_portfolio", "technology_stack"],
-            "sec_item_1a_risk_factors": ["ai_governance", "data_infrastructure"],
-            "sec_item_7_mda":           ["leadership", "use_case_portfolio"],
-        }
-        try:
-            async with get_client() as client:
-                for section in sec_sections:
-                    raw = await client.call_tool(
-                        "get_evidence",
-                        {"ticker": ticker, "dimension": section, "limit": 10},
-                    )
-                    result = _unwrap(raw)          # ← FIX: unwrap CallToolResult
-                    items = result.get("items", [])
-                    dims  = section_to_dimensions.get(section, [])
-                    for item in items:
-                        content = item.get("content", "")
-                        ai_kws = ["artificial intelligence", "machine learning", "ai ",
-                                  " ml ", "deep learning", "neural", "automation",
-                                  "algorithm", "data science"]
-                        is_ai = any(kw in content.lower() for kw in ai_kws)
-                        if is_ai:
-                            ai_mentions += 1
-                        findings.append({"source": section, "dimensions": dims,
-                                         "content": content[:300], "is_ai_signal": is_ai})
-                        if section == "sec_item_1a_risk_factors" and is_ai:
-                            risk_flags.append(content[:150])
+        async with track_agent("sec_analyst"):
+            ticker = state["company_id"]
+            logger.info("sec_agent_started", ticker=ticker)
+            findings: List[Dict] = []
+            risk_flags: List[str] = []
+            ai_mentions = 0
+            sec_sections = ["sec_item_1_business", "sec_item_1a_risk_factors", "sec_item_7_mda"]
+            section_to_dimensions = {
+                "sec_item_1_business":      ["use_case_portfolio", "technology_stack"],
+                "sec_item_1a_risk_factors": ["ai_governance", "data_infrastructure"],
+                "sec_item_7_mda":           ["leadership", "use_case_portfolio"],
+            }
+            try:
+                async with get_client() as client:
+                    for section in sec_sections:
+                        raw = await client.call_tool(
+                            "get_evidence",
+                            {"ticker": ticker, "dimension": "all", "limit": 10},
+                        )
+                        result = _unwrap(raw)          # ← FIX: unwrap CallToolResult
+                        items = result.get("items", [])
+                        dims  = section_to_dimensions.get(section, [])
+                        for item in items:
+                            source = item.get("source_type", "")
+                            if "sec" not in source:
+                                continue
+                            content = item.get("content", "") or item.get("raw_value", "")
+                            ai_kws = ["artificial intelligence", "machine learning", "ai ",
+                                      " ml ", "deep learning", "neural", "automation",
+                                      "algorithm", "data science"]
+                            is_ai = any(kw in content.lower() for kw in ai_kws)
+                            if is_ai:
+                                ai_mentions += 1
+                            findings.append({"source": section, "dimensions": dims,
+                                             "content": content[:300], "is_ai_signal": is_ai})
+                            if section == "sec_item_1a_risk_factors" and is_ai:
+                                risk_flags.append(content[:150])
 
-            dimensions_covered = list({d for f in findings for d in f.get("dimensions", [])})
-            sec_analysis = {
-                "company_id": ticker, "findings": findings,
-                "dimensions_covered": dimensions_covered,
-                "ai_mentions_count": ai_mentions, "risk_flags": risk_flags[:5],
-            }
-            logger.info("sec_agent_complete", ticker=ticker, findings=len(findings))
-            return {
-                "sec_analysis": sec_analysis,
-                "messages": [_msg("sec_analyst",
-                    f"SEC analysis complete for {ticker}: {len(findings)} findings, "
-                    f"{ai_mentions} AI mentions, {len(risk_flags)} risk flags.")],
-            }
-        except Exception as e:
-            logger.error("sec_agent_failed", ticker=ticker, error=str(e))
-            return {
-                "sec_analysis": {"company_id": ticker, "findings": [],
-                                 "dimensions_covered": [], "ai_mentions_count": 0,
-                                 "risk_flags": [], "error": str(e)},
-                "messages": [_msg("sec_analyst", f"SEC analysis failed for {ticker}: {e}")],
-            }
+                dimensions_covered = list({d for f in findings for d in f.get("dimensions", [])})
+                sec_analysis = {
+                    "company_id": ticker, "findings": findings,
+                    "dimensions_covered": dimensions_covered,
+                    "ai_mentions_count": ai_mentions, "risk_flags": risk_flags[:5],
+                }
+                logger.info("sec_agent_complete", ticker=ticker, findings=len(findings))
+                return {
+                    "sec_analysis": sec_analysis,
+                    "messages": [_msg("sec_analyst",
+                        f"SEC analysis complete for {ticker}: {len(findings)} findings, "
+                        f"{ai_mentions} AI mentions, {len(risk_flags)} risk flags.")],
+                }
+            except Exception as e:
+                logger.error("sec_agent_failed", ticker=ticker, error=str(e))
+                return {
+                    "sec_analysis": {"company_id": ticker, "findings": [],
+                                     "dimensions_covered": [], "ai_mentions_count": 0,
+                                     "risk_flags": [], "error": str(e)},
+                    "messages": [_msg("sec_analyst", f"SEC analysis failed for {ticker}: {e}")],
+                }
 
 sec_agent = SecAgent()
 
@@ -136,67 +141,68 @@ sec_agent = SecAgent()
 
 class ScoringAgent:
     async def calculate(self, state: DueDiligenceState) -> Dict[str, Any]:
-        ticker = state["company_id"]
-        logger.info("scoring_agent_started", ticker=ticker)
-        try:
-            async with get_client() as client:
-                raw_assessment = await client.call_tool(
-                    "get_assessment", {"company_id": ticker})
-                raw_dim_scores = await client.call_tool(
-                    "get_dimension_scores", {"ticker": ticker})
+        async with track_agent("scorer"):
+            ticker = state["company_id"]
+            logger.info("scoring_agent_started", ticker=ticker)
+            try:
+                async with get_client() as client:
+                    raw_assessment = await client.call_tool(
+                        "get_assessment", {"company_id": ticker})
+                    raw_dim_scores = await client.call_tool(
+                        "get_dimension_scores", {"ticker": ticker})
 
-            assessment = _unwrap(raw_assessment)   # ← FIX
-            dim_scores = _unwrap(raw_dim_scores)   # ← FIX
+                assessment = _unwrap(raw_assessment)   # ← FIX
+                dim_scores = _unwrap(raw_dim_scores)   # ← FIX
 
-            if "error" in assessment:
-                raise ValueError(f"Assessment not found for {ticker}")
+                if "error" in assessment:
+                    raise ValueError(f"Assessment not found for {ticker}")
 
-            org_air = assessment.get("org_air", 0.0)
-            scores  = dim_scores.get("scores", {})
-            gaps    = [d for d, s in scores.items() if s < _HITL_LOW]
+                org_air = assessment.get("org_air", 0.0)
+                scores  = dim_scores.get("scores", {})
+                gaps    = [d for d, s in scores.items() if s < _HITL_LOW]
 
-            scoring_result = {
-                "org_air":             org_air,
-                "vr_score":            assessment.get("vr_score"),
-                "hr_score":            assessment.get("hr_score"),
-                "synergy_score":       assessment.get("synergy_score"),
-                "dimension_scores":    scores,
-                "confidence_interval": assessment.get("confidence_interval", [0, 0]),
-                "gaps":                gaps,
-            }
+                scoring_result = {
+                    "org_air":             org_air,
+                    "vr_score":            assessment.get("vr_score"),
+                    "hr_score":            assessment.get("hr_score"),
+                    "synergy_score":       assessment.get("synergy_score"),
+                    "dimension_scores":    scores,
+                    "confidence_interval": assessment.get("confidence_interval", [0, 0]),
+                    "gaps":                gaps,
+                }
 
-            requires_approval = org_air > _HITL_HIGH or org_air < _HITL_LOW
-            approval_reason = approval_status = None
-            if org_air > _HITL_HIGH:
-                approval_reason = (
-                    f"Score {org_air} > {_HITL_HIGH} — high-conviction deal requires partner sign-off.")
-            elif org_air < _HITL_LOW:
-                approval_reason = (
-                    f"Score {org_air} < {_HITL_LOW} — distressed asset requires partner sign-off.")
-            if requires_approval:
-                approval_status = "pending"
+                requires_approval = org_air > _HITL_HIGH or org_air < _HITL_LOW
+                approval_reason = approval_status = None
+                if org_air > _HITL_HIGH:
+                    approval_reason = (
+                        f"Score {org_air} > {_HITL_HIGH} — high-conviction deal requires partner sign-off.")
+                elif org_air < _HITL_LOW:
+                    approval_reason = (
+                        f"Score {org_air} < {_HITL_LOW} — distressed asset requires partner sign-off.")
+                if requires_approval:
+                    approval_status = "pending"
 
-            msg = f"Scoring complete for {ticker}: Org-AI-R = {org_air}. Gaps: {gaps or 'none'}."
-            if requires_approval:
-                msg += f" HITL triggered: {approval_reason}"
+                msg = f"Scoring complete for {ticker}: Org-AI-R = {org_air}. Gaps: {gaps or 'none'}."
+                if requires_approval:
+                    msg += f" HITL triggered: {approval_reason}"
 
-            logger.info("scoring_agent_complete", ticker=ticker, org_air=org_air)
-            updates: Dict[str, Any] = {
-                "scoring_result": scoring_result,
-                "messages": [_msg("scorer", msg)],
-            }
-            if requires_approval:
-                updates["requires_approval"] = True
-                updates["approval_reason"]   = approval_reason
-                updates["approval_status"]   = approval_status
-            return updates
+                logger.info("scoring_agent_complete", ticker=ticker, org_air=org_air)
+                updates: Dict[str, Any] = {
+                    "scoring_result": scoring_result,
+                    "messages": [_msg("scorer", msg)],
+                }
+                if requires_approval:
+                    updates["requires_approval"] = True
+                    updates["approval_reason"]   = approval_reason
+                    updates["approval_status"]   = approval_status
+                return updates
 
-        except Exception as e:
-            logger.error("scoring_agent_failed", ticker=ticker, error=str(e))
-            return {
-                "scoring_result": {"org_air": 0.0, "error": str(e)},
-                "messages": [_msg("scorer", f"Scoring failed for {ticker}: {e}")],
-            }
+            except Exception as e:
+                logger.error("scoring_agent_failed", ticker=ticker, error=str(e))
+                return {
+                    "scoring_result": {"org_air": 0.0, "error": str(e)},
+                    "messages": [_msg("scorer", f"Scoring failed for {ticker}: {e}")],
+                }
 
 scoring_agent = ScoringAgent()
 
@@ -205,60 +211,61 @@ scoring_agent = ScoringAgent()
 
 class EvidenceAgent:
     async def justify(self, state: DueDiligenceState) -> Dict[str, Any]:
-        ticker = state["company_id"]
-        logger.info("evidence_agent_started", ticker=ticker)
-        justifications: Dict[str, Any] = {}
-        raw_count = 0
-        try:
-            async with get_client() as client:
-                raw_evidence_result = await client.call_tool(
-                    "get_evidence", {"ticker": ticker, "dimension": "all", "limit": 20})
-                raw_evidence = _unwrap(raw_evidence_result)   # ← FIX
-                raw_count = raw_evidence.get("count", 0)
+        async with track_agent("evidence_agent"):
+            ticker = state["company_id"]
+            logger.info("evidence_agent_started", ticker=ticker)
+            justifications: Dict[str, Any] = {}
+            raw_count = 0
+            try:
+                async with get_client() as client:
+                    raw_evidence_result = await client.call_tool(
+                        "get_evidence", {"ticker": ticker, "dimension": "all", "limit": 20})
+                    raw_evidence = _unwrap(raw_evidence_result)   # ← FIX
+                    raw_count = raw_evidence.get("count", 0)
 
-                for dimension in _ALL_DIMENSIONS:
-                    try:
-                        raw_just = await client.call_tool(
-                            "get_justification", {"ticker": ticker, "dimension": dimension})
-                        result = _unwrap(raw_just)             # ← FIX
+                    for dimension in _ALL_DIMENSIONS:
+                        try:
+                            raw_just = await client.call_tool(
+                                "get_justification", {"ticker": ticker, "dimension": dimension})
+                            result = _unwrap(raw_just)             # ← FIX
 
-                        if "error" not in result:
-                            justifications[dimension] = {
-                                "score":              result.get("score"),
-                                "level":              result.get("level"),
-                                "level_name":         result.get("level_name"),
-                                "summary":            result.get("summary"),
-                                "cited_evidence":     result.get("cited_evidence", []),
-                                "gaps":               result.get("gaps", []),
-                                "evidence_strength":  result.get("evidence_strength"),
-                                "raw_evidence_count": raw_count,
-                            }
-                        else:
-                            justifications[dimension] = {"error": result["error"]}
-                    except Exception as dim_err:
-                        justifications[dimension] = {"error": str(dim_err)}
+                            if "error" not in result:
+                                justifications[dimension] = {
+                                    "score":              result.get("score"),
+                                    "level":              result.get("level"),
+                                    "level_name":         result.get("level_name"),
+                                    "summary":            result.get("summary"),
+                                    "cited_evidence":     result.get("cited_evidence", []),
+                                    "gaps":               result.get("gaps", []),
+                                    "evidence_strength":  result.get("evidence_strength"),
+                                    "raw_evidence_count": raw_count,
+                                }
+                            else:
+                                justifications[dimension] = {"error": result["error"]}
+                        except Exception as dim_err:
+                            justifications[dimension] = {"error": str(dim_err)}
 
-            successful = sum(1 for v in justifications.values() if "error" not in v)
-            logger.info("evidence_agent_complete", ticker=ticker, successful=successful)
-            return {
-                "evidence_justifications": {
-                    "company_id":     ticker,
-                    "justifications": justifications,
-                    "total_evidence": raw_count,
-                },
-                "messages": [_msg("evidence_agent",
-                    f"Evidence justifications complete for {ticker}: "
-                    f"{successful}/{len(_ALL_DIMENSIONS)} dimensions justified. "
-                    f"{raw_count} raw evidence items retrieved.")],
-            }
-        except Exception as e:
-            logger.error("evidence_agent_failed", ticker=ticker, error=str(e))
-            return {
-                "evidence_justifications": {
-                    "company_id": ticker, "justifications": {}, "error": str(e)},
-                "messages": [_msg("evidence_agent",
-                    f"Evidence agent failed for {ticker}: {e}")],
-            }
+                successful = sum(1 for v in justifications.values() if "error" not in v)
+                logger.info("evidence_agent_complete", ticker=ticker, successful=successful)
+                return {
+                    "evidence_justifications": {
+                        "company_id":     ticker,
+                        "justifications": justifications,
+                        "total_evidence": raw_count,
+                    },
+                    "messages": [_msg("evidence_agent",
+                        f"Evidence justifications complete for {ticker}: "
+                        f"{successful}/{len(_ALL_DIMENSIONS)} dimensions justified. "
+                        f"{raw_count} raw evidence items retrieved.")],
+                }
+            except Exception as e:
+                logger.error("evidence_agent_failed", ticker=ticker, error=str(e))
+                return {
+                    "evidence_justifications": {
+                        "company_id": ticker, "justifications": {}, "error": str(e)},
+                    "messages": [_msg("evidence_agent",
+                        f"Evidence agent failed for {ticker}: {e}")],
+                }
 
 evidence_agent = EvidenceAgent()
 
@@ -267,107 +274,108 @@ evidence_agent = EvidenceAgent()
 
 class ValueAgent:
     async def plan(self, state: DueDiligenceState) -> Dict[str, Any]:
-        ticker  = state["company_id"]
-        logger.info("value_agent_started", ticker=ticker)
-        scoring = state.get("scoring_result") or {}
-        gap_dims: List[str] = scoring.get("gaps", [])
-        if not gap_dims:
-            dim_scores = scoring.get("dimension_scores", {})
-            gap_dims = (
-                sorted(dim_scores, key=lambda d: dim_scores[d])[:3]
-                if dim_scores else _ALL_DIMENSIONS[:3]
-            )
-        logger.info("value_agent_gap_dims", ticker=ticker, gaps=gap_dims)
+        async with track_agent("value_creator"):
+            ticker  = state["company_id"]
+            logger.info("value_agent_started", ticker=ticker)
+            scoring = state.get("scoring_result") or {}
+            gap_dims: List[str] = scoring.get("gaps", [])
+            if not gap_dims:
+                dim_scores = scoring.get("dimension_scores", {})
+                gap_dims = (
+                    sorted(dim_scores, key=lambda d: dim_scores[d])[:3]
+                    if dim_scores else _ALL_DIMENSIONS[:3]
+                )
+            logger.info("value_agent_gap_dims", ticker=ticker, gaps=gap_dims)
 
-        gap_analysis: Dict[str, Any] = {}
-        initiatives:  List[Dict]     = []
-        quick_wins:   List[str]      = []
+            gap_analysis: Dict[str, Any] = {}
+            initiatives:  List[Dict]     = []
+            quick_wins:   List[str]      = []
 
-        try:
-            async with get_client() as client:
-                raw_gap = await client.call_tool(
-                    "run_gap_analysis", {"company_id": ticker, "target_org_air": 80.0})
-                gap_result = _unwrap(raw_gap)              # ← FIX
+            try:
+                async with get_client() as client:
+                    raw_gap = await client.call_tool(
+                        "run_gap_analysis", {"company_id": ticker, "target_org_air": 80.0})
+                    gap_result = _unwrap(raw_gap)              # ← FIX
 
-                entry_score = scoring.get("org_air", 50.0)
-                h_r_score   = scoring.get("hr_score", 50.0)
-                raw_ebitda = await client.call_tool(
-                    "project_ebitda_impact", {
-                        "company_id":   ticker,
-                        "entry_score":  entry_score,
-                        "target_score": 80.0,
-                        "h_r_score":    h_r_score,
-                    })
-                ebitda_result = _unwrap(raw_ebitda)        # ← FIX
-                requires_ebitda_approval = ebitda_result.get("requires_approval", False)
+                    entry_score = scoring.get("org_air", 50.0)
+                    h_r_score   = scoring.get("hr_score", 50.0)
+                    raw_ebitda = await client.call_tool(
+                        "project_ebitda_impact", {
+                            "company_id":   ticker,
+                            "entry_score":  entry_score,
+                            "target_score": 80.0,
+                            "h_r_score":    h_r_score,
+                        })
+                    ebitda_result = _unwrap(raw_ebitda)        # ← FIX
+                    requires_ebitda_approval = ebitda_result.get("requires_approval", False)
 
-                for dimension in gap_dims:
-                    raw_just = await client.call_tool(
-                        "get_justification", {"ticker": ticker, "dimension": dimension})
-                    result = _unwrap(raw_just)             # ← FIX
-                    if "error" in result:
-                        continue
-                    score = result.get("score", 0)
-                    gaps  = result.get("gaps", [])
-                    gap_analysis[dimension] = {
-                        "current_score": score,
-                        "gaps":          gaps,
-                        "summary":       result.get("summary", ""),
-                    }
-                    initiatives.append({
-                        "dimension":       dimension,
-                        "initiative":      (
-                            f"Improve {dimension.replace('_', ' ')} — "
-                            f"address: {gaps[0] if gaps else 'identified gaps'}"),
-                        "timeline_days":   90,
-                        "expected_uplift": "+10–15 points",
-                        "owner":           "Portfolio Operations",
-                    })
-                    if gaps:
-                        quick_wins.append(f"{dimension}: {gaps[0]}")
+                    for dimension in gap_dims:
+                        raw_just = await client.call_tool(
+                            "get_justification", {"ticker": ticker, "dimension": dimension})
+                        result = _unwrap(raw_just)             # ← FIX
+                        if "error" in result:
+                            continue
+                        score = result.get("score", 0)
+                        gaps  = result.get("gaps", [])
+                        gap_analysis[dimension] = {
+                            "current_score": score,
+                            "gaps":          gaps,
+                            "summary":       result.get("summary", ""),
+                        }
+                        initiatives.append({
+                            "dimension":       dimension,
+                            "initiative":      (
+                                f"Improve {dimension.replace('_', ' ')} — "
+                                f"address: {gaps[0] if gaps else 'identified gaps'}"),
+                            "timeline_days":   90,
+                            "expected_uplift": "+10–15 points",
+                            "owner":           "Portfolio Operations",
+                        })
+                        if gaps:
+                            quick_wins.append(f"{dimension}: {gaps[0]}")
 
-            value_creation_plan = {
-                "company_id": ticker,
-                "gap_analysis": {
-                    "priority_dimensions": gap_dims,
-                    "dimension_detail":    gap_analysis,
-                    "initiatives":         initiatives,
-                    "quick_wins":          quick_wins[:3],
-                    "run_gap_analysis":    gap_result,
-                    "projected_ebitda":    ebitda_result,
-                },
-            }
+                value_creation_plan = {
+                    "company_id": ticker,
+                    "gap_analysis": {
+                        "priority_dimensions": gap_dims,
+                        "dimension_detail":    gap_analysis,
+                        "initiatives":         initiatives,
+                        "quick_wins":          quick_wins[:3],
+                        "run_gap_analysis":    gap_result,
+                        "projected_ebitda":    ebitda_result,
+                    },
+                }
 
-            ebitda_base = ebitda_result.get("scenarios", {}).get("base", "?")
-            msg = (
-                f"Value-creation plan complete for {ticker}: "
-                f"{len(initiatives)} initiatives across {len(gap_dims)} priority dimensions. "
-                f"Projected EBITDA impact: {ebitda_base}."
-            )
-            if requires_ebitda_approval:
-                msg += f" EBITDA {ebitda_base} > 5% — HITL required."
+                ebitda_base = ebitda_result.get("scenarios", {}).get("base", "?")
+                msg = (
+                    f"Value-creation plan complete for {ticker}: "
+                    f"{len(initiatives)} initiatives across {len(gap_dims)} priority dimensions. "
+                    f"Projected EBITDA impact: {ebitda_base}."
+                )
+                if requires_ebitda_approval:
+                    msg += f" EBITDA {ebitda_base} > 5% — HITL required."
 
-            logger.info("value_agent_complete", ticker=ticker, initiatives=len(initiatives))
+                logger.info("value_agent_complete", ticker=ticker, initiatives=len(initiatives))
 
-            updates: Dict[str, Any] = {
-                "value_creation_plan": value_creation_plan,
-                "messages": [_msg("value_creator", msg)],
-            }
-            if requires_ebitda_approval:
-                updates["requires_approval"] = True
-                updates["approval_reason"]   = (
-                    state.get("approval_reason") or
-                    f"EBITDA {ebitda_base} > 5% — requires partner approval")
-                updates["approval_status"] = "pending"
-            return updates
+                updates: Dict[str, Any] = {
+                    "value_creation_plan": value_creation_plan,
+                    "messages": [_msg("value_creator", msg)],
+                }
+                if requires_ebitda_approval:
+                    updates["requires_approval"] = True
+                    updates["approval_reason"]   = (
+                        state.get("approval_reason") or
+                        f"EBITDA {ebitda_base} > 5% — requires partner approval")
+                    updates["approval_status"] = "pending"
+                return updates
 
-        except Exception as e:
-            logger.error("value_agent_failed", ticker=ticker, error=str(e))
-            return {
-                "value_creation_plan": {
-                    "company_id": ticker, "gap_analysis": {}, "error": str(e)},
-                "messages": [_msg("value_creator",
-                    f"Value agent failed for {ticker}: {e}")],
-            }
+            except Exception as e:
+                logger.error("value_agent_failed", ticker=ticker, error=str(e))
+                return {
+                    "value_creation_plan": {
+                        "company_id": ticker, "gap_analysis": {}, "error": str(e)},
+                    "messages": [_msg("value_creator",
+                        f"Value agent failed for {ticker}: {e}")],
+                }
 
 value_agent = ValueAgent()

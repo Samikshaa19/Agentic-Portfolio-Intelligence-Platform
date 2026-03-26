@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
-
+import observability.metrics 
 from starlette.responses import Response
 from app.routers import due_diligence
 
@@ -99,7 +99,7 @@ async def shutdown_event():
 def root():
     return {"message": "PE Org-AI-R Platform is running"}
 
-@app.get("/metrics", include_in_schema=False)
+@app.get("/metrics", include_in_schema=True)
 def metrics() -> Response:
     from prometheus_client import generate_latest, CONTENT_TYPE_LATEST, REGISTRY
     return Response(content=generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
