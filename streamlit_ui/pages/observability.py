@@ -41,7 +41,7 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    /* Dark Theme Color Palette */
+    /* ── Exact home.py Dark Theme ─────────────────────────────────────────── */
     :root {
         --bg-primary: #0f172a;
         --bg-secondary: #1e293b;
@@ -67,12 +67,12 @@ st.markdown("""
         --accent-emerald: #10b981;
 
         --shadow-glow:      0 0 20px rgba(192, 132, 252, 0.3);
+        --shadow-glow-pink: 0 0 20px rgba(236, 72, 153, 0.3);
         --shadow-glow-cyan: 0 0 20px rgba(6, 182, 212, 0.3);
         --shadow-card:      0 8px 16px rgba(0, 0, 0, 0.4);
         --shadow-card-hover:0 12px 24px rgba(0, 0, 0, 0.5);
     }
 
-    /* App background */
     .stApp {
         background: var(--bg-primary);
         background-image:
@@ -87,12 +87,15 @@ st.markdown("""
         max-width: 1400px;
     }
 
+    .element-container { margin-bottom: 0 !important; }
+    .section-title + div[data-testid="column"] { margin-top: 0 !important; }
+
     /* Hero */
     .hero-section {
         background: var(--gradient-hero);
-        padding: 3rem 2.5rem;
+        padding: 3.5rem 2.5rem;
         border-radius: 24px;
-        margin-bottom: 2rem;
+        margin-bottom: 2.5rem;
         box-shadow: var(--shadow-card);
         position: relative;
         overflow: hidden;
@@ -104,7 +107,7 @@ st.markdown("""
         width: 200%; height: 200%;
         background: repeating-linear-gradient(
             45deg, transparent, transparent 10px,
-            rgba(255,255,255,0.03) 10px, rgba(255,255,255,0.03) 20px
+            rgba(255, 255, 255, 0.03) 10px, rgba(255, 255, 255, 0.03) 20px
         );
         animation: shimmer 20s linear infinite;
     }
@@ -114,72 +117,97 @@ st.markdown("""
     }
     .hero-content { position: relative; z-index: 1; }
     .hero-title {
-        color: white; font-size: 2.75rem; font-weight: 800;
-        margin: 0 0 0.5rem 0; letter-spacing: -1px;
+        color: white; font-size: 3rem; font-weight: 800;
+        margin: 0 0 0.75rem 0; letter-spacing: -1px;
+        text-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
         background: linear-gradient(to right, #ffffff, #f0f9ff);
         -webkit-background-clip: text; -webkit-text-fill-color: transparent;
         background-clip: text;
     }
     .hero-subtitle {
-        color: rgba(255,255,255,0.9); font-size: 1rem;
+        color: rgba(255, 255, 255, 0.95); font-size: 1.15rem;
         font-weight: 400; margin: 0; line-height: 1.7;
-    }
-
-    /* Section titles */
-    .section-title {
-        color: var(--text-primary); font-size: 1.5rem; font-weight: 800;
-        margin: 2.5rem 0 1.25rem 0;
-        display: flex; align-items: center; gap: 0.75rem;
-    }
-    .section-title::before {
-        content: ''; width: 5px; height: 28px;
-        background: var(--gradient-purple);
-        border-radius: 3px; box-shadow: var(--shadow-glow);
+        text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
     }
 
     /* Modern card */
     .modern-card {
         background: var(--card-bg); border-radius: 20px;
-        padding: 1.5rem; box-shadow: var(--shadow-card);
-        border: 1px solid rgba(255,255,255,0.05);
-        backdrop-filter: blur(10px);
+        padding: 1.75rem; box-shadow: var(--shadow-card);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(10px); height: 100%;
+    }
+    .modern-card:hover {
+        transform: translateY(-4px); box-shadow: var(--shadow-card-hover);
+        border-color: rgba(192, 132, 252, 0.3);
     }
 
-    /* Gradient metric cards */
-    .metric-card {
-        border-radius: 20px; padding: 1.75rem;
-        box-shadow: var(--shadow-card);
-        border: 1px solid rgba(255,255,255,0.1);
-        color: white; position: relative; overflow: hidden;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Section titles */
+    .section-title {
+        color: var(--text-primary); font-size: 1.85rem; font-weight: 800;
+        margin: 3rem 0 1.5rem 0;
+        display: flex; align-items: center; gap: 0.75rem;
     }
-    .metric-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-card-hover); }
+    .section-title::before {
+        content: ''; width: 5px; height: 32px;
+        background: var(--gradient-purple);
+        border-radius: 3px; box-shadow: var(--shadow-glow);
+    }
+
+    /* Metric cards — base matches home.py */
+    .metric-card {
+        background: var(--gradient-purple);
+        border-radius: 20px; padding: 2rem 1.75rem;
+        box-shadow: var(--shadow-card);
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: white; position: relative; overflow: hidden;
+        height: 100%; display: flex; flex-direction: column; justify-content: center;
+    }
+    .metric-card::before {
+        content: '';
+        position: absolute; top: -50%; right: -50%;
+        width: 200%; height: 200%;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+        opacity: 0; transition: opacity 0.4s ease;
+    }
+    .metric-card:hover { transform: translateY(-6px) scale(1.02); box-shadow: var(--shadow-glow); }
+    .metric-card:hover::before { opacity: 1; }
+
+    /* Color variants (observability-specific) */
     .metric-card.purple  { background: var(--gradient-purple);  box-shadow: var(--shadow-glow); }
-    .metric-card.pink    { background: var(--gradient-pink);    box-shadow: 0 0 20px rgba(236,72,153,0.3); }
+    .metric-card.pink    { background: var(--gradient-pink);    box-shadow: var(--shadow-glow-pink); }
     .metric-card.cyan    { background: var(--gradient-cyan);    box-shadow: var(--shadow-glow-cyan); }
     .metric-card.emerald { background: var(--gradient-emerald); box-shadow: 0 0 20px rgba(16,185,129,0.3); }
     .metric-card.yellow  { background: var(--gradient-yellow);  box-shadow: 0 0 20px rgba(234,179,8,0.3); }
     .metric-card.red     { background: var(--gradient-red);     box-shadow: 0 0 20px rgba(239,68,68,0.3); }
+
     .metric-label {
-        font-size: 0.78rem; font-weight: 700; opacity: 0.9;
-        text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 0.5rem;
+        font-size: 0.85rem; font-weight: 600; opacity: 0.95;
+        text-transform: uppercase; letter-spacing: 1px;
+        margin-bottom: 0.75rem; position: relative; z-index: 1;
     }
-    .metric-value { font-size: 2.25rem; font-weight: 800; margin: 0; text-shadow: 0 2px 8px rgba(0,0,0,0.2); }
-    .metric-sub   { font-size: 0.78rem; opacity: 0.8; margin-top: 0.3rem; }
+    .metric-value {
+        font-size: 2.5rem; font-weight: 800; margin: 0;
+        position: relative; z-index: 1;
+        text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+    .metric-sub { font-size: 0.82rem; opacity: 0.85; margin-top: 0.4rem; position: relative; z-index: 1; }
 
     /* Status badge */
     .status-badge {
         display: inline-flex; align-items: center; gap: 0.5rem;
-        padding: 0.5rem 1.25rem; border-radius: 50px;
-        font-size: 0.85rem; font-weight: 700;
-        background: rgba(16,185,129,0.15); color: #10b981;
-        border: 1.5px solid rgba(16,185,129,0.3);
-        box-shadow: 0 0 12px rgba(16,185,129,0.2);
+        padding: 0.6rem 1.25rem; border-radius: 50px;
+        font-size: 0.875rem; font-weight: 700;
+        background: rgba(16, 185, 129, 0.15); color: var(--accent-emerald);
+        border: 1.5px solid rgba(16, 185, 129, 0.3);
+        box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
     }
     .status-badge.offline {
-        background: rgba(239,68,68,0.15); color: #ef4444;
-        border: 1.5px solid rgba(239,68,68,0.3);
-        box-shadow: 0 0 12px rgba(239,68,68,0.2);
+        background: rgba(239, 68, 68, 0.15); color: #ef4444;
+        border: 1.5px solid rgba(239, 68, 68, 0.3);
+        box-shadow: 0 0 12px rgba(239, 68, 68, 0.2);
     }
     .status-dot {
         width: 8px; height: 8px; border-radius: 50%;
@@ -188,23 +216,26 @@ st.markdown("""
     }
     @keyframes pulse {
         0%, 100% { opacity: 1; transform: scale(1); }
-        50%       { opacity: 0.7; transform: scale(1.2); }
+        50%       { opacity: 0.7; transform: scale(1.1); }
     }
 
     /* Sidebar */
     [data-testid="stSidebar"] {
         background: var(--bg-secondary);
-        border-right: 1px solid rgba(255,255,255,0.05);
+        border-right: 1px solid rgba(255, 255, 255, 0.05);
     }
+    [data-testid="stSidebar"] .element-container { padding: 0.5rem 1rem; }
+
     .sidebar-title {
         background: var(--gradient-hero); color: white;
-        padding: 1.75rem 1rem; margin: -1rem -1rem 1.5rem -1rem;
-        text-align: center; box-shadow: var(--shadow-glow);
+        padding: 2rem 1.25rem; margin: -1rem -1rem 1.5rem -1rem;
+        border-radius: 0; text-align: center;
+        box-shadow: var(--shadow-glow);
         position: relative; overflow: hidden;
     }
     .sidebar-title::before {
         content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-        background: linear-gradient(45deg, transparent 30%, rgba(255,255,255,0.1) 50%, transparent 70%);
+        background: linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.1) 50%, transparent 70%);
         animation: shine 3s infinite;
     }
     @keyframes shine {
@@ -212,59 +243,86 @@ st.markdown("""
         50%       { transform: translateX(100%); }
     }
     .sidebar-title h2 {
-        margin: 0; font-size: 1.35rem; font-weight: 800;
+        margin: 0; font-size: 1.65rem; font-weight: 800;
         color: white; position: relative; z-index: 1;
+        text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
     }
     .sidebar-title p {
-        margin: 0.3rem 0 0 0; font-size: 0.8rem;
-        color: rgba(255,255,255,0.9); position: relative; z-index: 1;
+        margin: 0.5rem 0 0 0; font-size: 0.85rem; opacity: 0.95;
+        color: rgba(255, 255, 255, 0.95); position: relative; z-index: 1;
     }
 
-    /* Global overrides */
+    .sidebar-stat {
+        background: var(--card-bg); border-radius: 16px;
+        padding: 1.25rem; margin: 0.75rem 0;
+        box-shadow: var(--shadow-card);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        transition: all 0.3s ease;
+    }
+    .sidebar-stat:hover { transform: translateX(4px); border-color: rgba(192, 132, 252, 0.3); }
+
+    /* Global text */
     h1, h2, h3, h4, h5, h6 { color: var(--text-primary) !important; }
     p, span, div            { color: var(--text-secondary); }
+    strong                  { color: var(--text-primary); }
+    a                       { color: var(--accent-cyan); text-decoration: none; transition: all 0.2s ease; }
+    a:hover                 { color: var(--accent-purple); }
+
     [data-testid="stMetricValue"] { color: var(--text-primary)   !important; }
-    [data-testid="stMetricLabel"] { color: var(--text-muted)     !important; }
-    .stButton > button {
-        border-radius: 12px; font-weight: 700;
-        background: var(--gradient-purple); color: white;
-        border: none; padding: 0.6rem 1.5rem;
-        transition: all 0.3s ease; box-shadow: var(--shadow-card);
-    }
-    .stButton > button:hover { transform: translateY(-2px); box-shadow: var(--shadow-glow); }
+    [data-testid="stMetricLabel"] { color: var(--text-secondary) !important; }
+
+    .stCaption { color: var(--text-muted) !important; }
+    .stMarkdown { color: var(--text-secondary); }
+
     .dataframe {
-        border-radius: 16px !important; background: var(--card-bg) !important;
-        border: 1px solid rgba(255,255,255,0.05) !important;
+        border-radius: 16px !important; overflow: hidden !important;
+        box-shadow: var(--shadow-card);
+        background: var(--card-bg) !important;
+        border: 1px solid rgba(255, 255, 255, 0.05) !important;
     }
+
     .stAlert {
-        border-radius: 16px; background: var(--card-bg) !important;
-        border: 1px solid rgba(255,255,255,0.05);
+        border-radius: 16px; border: none;
+        box-shadow: var(--shadow-card);
+        background: var(--card-bg) !important;
+        border: 1px solid rgba(255, 255, 255, 0.05);
     }
+
     code {
         background: var(--bg-tertiary) !important; color: var(--accent-cyan) !important;
         padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.9em;
-        border: 1px solid rgba(6,182,212,0.2);
+        border: 1px solid rgba(6, 182, 212, 0.2);
     }
 
-    /* Dark HTML tables */
+    .stButton > button {
+        border-radius: 12px; font-weight: 700;
+        background: var(--gradient-purple); color: white;
+        border: none; padding: 0.65rem 1.75rem;
+        transition: all 0.3s ease; box-shadow: var(--shadow-card);
+    }
+    .stButton > button:hover { transform: translateY(-3px); box-shadow: var(--shadow-glow); }
+
+    .stApp header { background: transparent !important; }
+
+    /* Dark HTML tables (observability-specific) */
     .dark-table { width: 100%; border-collapse: collapse; }
     .dark-table th {
-        background: rgba(255,255,255,0.06);
+        background: rgba(255, 255, 255, 0.06);
         color: var(--text-muted); font-size: 0.75rem; font-weight: 700;
         text-transform: uppercase; letter-spacing: 1px;
         padding: 0.75rem 1rem; text-align: left;
-        border-bottom: 1px solid rgba(255,255,255,0.08);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
     .dark-table td {
         color: var(--text-secondary); font-size: 0.85rem;
         padding: 0.65rem 1rem;
-        border-bottom: 1px solid rgba(255,255,255,0.04);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     }
     .dark-table tr:last-child td { border-bottom: none; }
-    .dark-table tr:hover td { background: rgba(255,255,255,0.03); }
+    .dark-table tr:hover td { background: rgba(255, 255, 255, 0.03); }
     .table-wrap {
         background: var(--card-bg); border-radius: 16px;
-        border: 1px solid rgba(255,255,255,0.05);
+        border: 1px solid rgba(255, 255, 255, 0.05);
         overflow: hidden; overflow-x: auto;
     }
 </style>
