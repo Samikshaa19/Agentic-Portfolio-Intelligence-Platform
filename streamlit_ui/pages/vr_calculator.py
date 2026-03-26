@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from streamlit_ui.utils.api_client import APIClient
-from streamlit_ui.utils.theme import apply_page_theme, page_header
+from streamlit_ui.utils.theme import apply_page_theme, page_header, section_header
 
 st.set_page_config(page_title="V^R Calculator", layout="wide")
 
@@ -100,9 +100,14 @@ def _get_weights_for_sector(sector: str) -> dict:
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 
 with st.sidebar:
-    st.header("📊 V^R Calculator")
-    st.caption("Venture Readiness scoring using real API data.")
-    
+    st.markdown("""
+        <div class="sidebar-title">
+            <h2>📊 V^R Calculator</h2>
+            <p>Venture Readiness scoring via scoring API</p>
+        </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown('<div class="sidebar-stat"><div style="font-size:0.8rem;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.5rem;">🔌 API Status</div>', unsafe_allow_html=True)
     try:
         health = api.health_check()
         if health.get("status") in ("healthy", "degraded"):
@@ -111,8 +116,9 @@ with st.sidebar:
             st.error("API Offline")
     except Exception:
         st.error("API Offline")
-    
-    if st.button("Refresh Data", use_container_width=True):
+    st.markdown('</div>', unsafe_allow_html=True)
+
+    if st.button("🔄 Refresh Data", use_container_width=True):
         for k in list(st.session_state.keys()):
             if k.startswith("vr_"):
                 del st.session_state[k]
@@ -196,7 +202,7 @@ ind_lookup: dict = {
 
 # ── Company Selection ─────────────────────────────────────────────────────────
 
-st.subheader("Select Company")
+section_header("Select Company")
 
 
 def _co_label(c: dict) -> str:
@@ -286,7 +292,7 @@ vr_result = st.session_state["vr_vr_result"]
 # 1. Company Info Card
 # =============================================================================
 
-st.subheader(f"Results for {selected_co['name']}")
+section_header(f"Results for {selected_co['name']}")
 
 meta = dim_result.get("metadata", {})
 scoring_method = meta.get("scoring_method", "unknown")
@@ -305,7 +311,7 @@ ic2.metric("Sector", sector)
 # 2. Dimension Scores Table
 # =============================================================================
 
-st.subheader("Dimension Scores")
+section_header("Dimension Scores")
 
 dim_scores = dim_result.get("dimension_scores", {})
 audit = dim_result.get("audit_trail", {})
@@ -390,6 +396,9 @@ fig.update_layout(
     yaxis=dict(categoryorder="total ascending"),
     height=400,
     margin=dict(l=10, r=10, t=40, b=10),
+    template="plotly_dark",
+    paper_bgcolor="rgba(0,0,0,0)",
+    plot_bgcolor="rgba(0,0,0,0)",
 )
 st.plotly_chart(fig, use_container_width=True)
 
@@ -399,7 +408,7 @@ st.divider()
 # 4. V^R Calculation Breakdown
 # =============================================================================
 
-st.subheader("V^R Calculation Breakdown")
+section_header("V^R Calculation Breakdown")
 
 vr_score = vr_result.get("vr_score", 0)
 vr_comp = vr_result.get("vr_components", {})
@@ -415,7 +424,7 @@ tc_penalty_amount = vr_comp.get("tc_penalty_amount", 0)
 res_left, res_right = st.columns([1, 1], gap="large")
 
 with res_left:
-    st.markdown("#### Step-by-Step")
+    st.markdown('<div style="font-size:0.8rem;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.75rem;">Step-by-Step</div>', unsafe_allow_html=True)
 
     steps_df = pd.DataFrame([
         {
@@ -463,7 +472,7 @@ with res_left:
 # =============================================================================
 
 with res_right:
-    st.markdown("#### Score Visualization")
+    st.markdown('<div style="font-size:0.8rem;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0.75rem;">Score Visualization</div>', unsafe_allow_html=True)
 
     st.markdown(f"**V^R Score: {vr_score:.2f} / 100**")
     st.progress(min(1.0, max(0.0, vr_score / 100.0)))
@@ -494,7 +503,7 @@ with res_right:
             "Foundational investments in data, talent, and governance needed."
         )
 
-    st.markdown("---")
+    st.divider()
 
     # Penalty breakdown metrics
     st.markdown("**Penalty Breakdown**")
