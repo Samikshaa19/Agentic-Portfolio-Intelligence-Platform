@@ -40,6 +40,7 @@ import plotly.graph_objects as go
 
 from streamlit_ui.utils.theme import apply_page_theme, page_header, section_header
 from app.services.integration.portfolio_data_service import PortfolioDataService
+from app.services.db.portfolio_reader import get_portfolio_db_reader
 from app.services.tracking.history_tracker import get_history_tracker
 from dashboard.components.evidence_display import render_evidence_summary_table
 
@@ -58,12 +59,43 @@ apply_page_theme()
 page_header("Portfolio Dashboard", "Integrated CS1-CS4 view for IC meetings")
 
 # ── Known tickers ─────────────────────────────────────────────────────────────
-KNOWN_TICKERS = [
-    "AAPL", "NVDA", "MSFT", "AMZN", "NFLX",
-    "JPM", "GS", "WMT", "TGT", "DG",
-    "UNH", "HCA", "GE", "DE", "CAT",
-    "ADP", "PAYX",
-]
+@st.cache_data(ttl=600, show_spinner=False)
+def fetch_known_tickers() -> list:
+    """
+    Fetch active ticker list directly from the companies API.
+    Cached for 10 minutes. Falls back to a hardcoded list if the API
+    is unreachable so the dashboard still loads.
+    """
+    import requests as _requests
+    try:
+        resp = _requests.get(
+            "http://localhost:8000/api/v1/companies",
+            params={"page": 1, "page_size": 100},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        items = resp.json().get("items", [])
+        tickers = sorted(
+            item["ticker"]
+            for item in items
+            if item.get("ticker") and not item.get("is_deleted")
+        )
+        return tickers if tickers else _fallback_tickers()
+    except Exception as e:
+        st.warning(f"Could not load tickers from API ({e}). Using fallback list.")
+        return _fallback_tickers()
+ 
+ 
+def _fallback_tickers() -> list:
+    return [
+        "AAPL", "NVDA", "MSFT", "AMZN", "NFLX",
+        "JPM", "GS", "WMT", "TGT", "DG",
+        "UNH", "HCA", "GE", "DE", "CAT",
+        "ADP", "PAYX",
+    ]
+ 
+ 
+KNOWN_TICKERS = fetch_known_tickers()
 
 
 # ── Thread-based async runner (Windows-safe) ──────────────────────────────────
@@ -104,6 +136,10 @@ def get_data_service() -> PortfolioDataService:
 # ── Data loaders with selective cache invalidation ────────────────────────────
 
 @st.cache_data(ttl=300, show_spinner=False)
+def load_portfolio_from_db():
+    return get_portfolio_db_reader().get_all_companies()
+
+@st.cache_data(ttl=300, show_spinner=False)
 def load_company(_svc: PortfolioDataService, ticker: str):
     """
     Load a single company view — cached 5 min per ticker.
@@ -112,7 +148,6 @@ def load_company(_svc: PortfolioDataService, ticker: str):
     This allows cache to persist while service is reused from session_state.
     """
     return run_async(_svc.get_company_view(ticker))
-
 
 @st.cache_data(ttl=300, show_spinner=False)
 def load_history(company_id: str, limit: int = 20):
@@ -308,46 +343,43 @@ if selected_view == "📊 Portfolio Overview":
     section_header("📊 Portfolio Overview")
     st.info("Loads all companies — use **Company Detail** for a fast single-company view.")
 
-    if st.button("Load Full Portfolio"):
-        with st.spinner("Loading all companies from CS3..."):
-            svc = get_data_service()  # PERFORMANCE: From session_state
-            companies = load_portfolio_view(svc, "default")
+    companies = load_portfolio_from_db()
 
-        if not companies:
-            st.error("No companies loaded. Check CS3 is running.")
-        else:
-            fund_air = sum(c.org_air for c in companies) / len(companies)
-            col1, col2, col3 = st.columns(3)
-            col1.metric("Fund-AI-R", f"{fund_air:.1f}")
-            col2.metric("Companies", len(companies))
-            col3.metric("Total Evidence", sum(c.evidence_count for c in companies))
+    if not companies:
+        st.error("No companies loaded. Check CS3 is running.")
+    else:
+        fund_air = sum(c.org_air for c in companies) / len(companies)
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Fund-AI-R", f"{fund_air:.1f}")
+        col2.metric("Companies", len(companies))
+        col3.metric("Total Evidence", sum(c.evidence_count for c in companies))
 
-            data = [{
-                "Ticker": c.ticker, "Name": c.name, "Sector": c.sector,
-                "Org-AI-R": round(c.org_air, 1),
-                "V^R": round(c.vr_score, 1), "H^R": round(c.hr_score, 1),
-                "Δ Entry": round(c.delta_since_entry, 1),
-                "Evidence": c.evidence_count,
-            } for c in companies]
-            df = pd.DataFrame(data).sort_values("Org-AI-R", ascending=False)
-            st.dataframe(df, use_container_width=True, hide_index=True)
+        data = [{
+            "Ticker": c.ticker, "Name": c.name, "Sector": c.sector,
+            "Org-AI-R": round(c.org_air, 1),
+            "V^R": round(c.vr_score, 1), "H^R": round(c.hr_score, 1),
+            "Δ Entry": round(c.delta_since_entry, 1),
+            "Evidence": c.evidence_count,
+        } for c in companies]
+        df = pd.DataFrame(data).sort_values("Org-AI-R", ascending=False)
+        st.dataframe(df, use_container_width=True, hide_index=True)
 
-            st.divider()
-            section_header("V^R vs H^R Map")
-            df_full = pd.DataFrame([{
-                "Ticker": c.ticker, "V^R": round(c.vr_score, 1),
-                "H^R": round(c.hr_score, 1), "Org-AI-R": round(c.org_air, 1),
-                "Sector": c.sector,
-            } for c in companies])
-            fig = px.scatter(
-                df_full, x="V^R", y="H^R", size="Org-AI-R", color="Sector",
-                hover_name="Ticker", title="Portfolio AI-Readiness Map",
-                range_x=[0, 100], range_y=[0, 100],
-            )
-            fig.add_hline(y=60, line_dash="dash", line_color="gray")
-            fig.add_vline(x=60, line_dash="dash", line_color="gray")
-            fig.update_layout(height=500)
-            st.plotly_chart(fig, use_container_width=True)
+        st.divider()
+        section_header("V^R vs H^R Map")
+        df_full = pd.DataFrame([{
+            "Ticker": c.ticker, "V^R": round(c.vr_score, 1),
+            "H^R": round(c.hr_score, 1), "Org-AI-R": round(c.org_air, 1),
+            "Sector": c.sector,
+        } for c in companies])
+        fig = px.scatter(
+            df_full, x="V^R", y="H^R", size="Org-AI-R", color="Sector",
+            hover_name="Ticker", title="Portfolio AI-Readiness Map",
+            range_x=[0, 100], range_y=[0, 100],
+        )
+        fig.add_hline(y=60, line_dash="dash", line_color="gray")
+        fig.add_vline(x=60, line_dash="dash", line_color="gray")
+        fig.update_layout(height=500)
+        st.plotly_chart(fig, use_container_width=True)
 
 # ── View 2: Company Detail ────────────────────────────────────────────────────
 
