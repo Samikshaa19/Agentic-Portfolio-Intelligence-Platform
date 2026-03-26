@@ -17,6 +17,10 @@ RUN poetry config virtualenvs.create false \
 RUN playwright install chromium --with-deps
 
 COPY app ./app
+COPY agents ./agents
+COPY mcp ./mcp
+COPY exercises ./exercises
+COPY observability ./observability
 
 EXPOSE 8000
 
