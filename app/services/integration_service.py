@@ -413,10 +413,16 @@ class ScoringIntegrationService:
 
         # Step 14: Store assessment history snapshot
         try:
-            import concurrent.futures
- 
+            import asyncio
+            import threading
+
             tracker = get_history_tracker()
- 
+
+            # Ensure table exists
+            logger.info("initializing_assessment_history_table", ticker=ticker)
+            asyncio.run(tracker.initialize())
+            logger.info("assessment_history_table_initialized", ticker=ticker)
+
             snapshot = AssessmentSnapshot(
                 company_id=company_id,
                 company_name=company["name"],
@@ -425,29 +431,12 @@ class ScoringIntegrationService:
                 fund_id="default",
                 notes=f"Org-AI-R recalculation for {ticker}",
             )
- 
-            def _store_history():
-                """
-                Run async tracker calls in a brand-new event loop on a
-                background thread — avoids 'This event loop is already
-                running' when called from inside FastAPI's async context.
-                """
-                import asyncio as _asyncio
-                loop = _asyncio.new_event_loop()
-                _asyncio.set_event_loop(loop)
-                try:
-                    loop.run_until_complete(tracker.initialize())
-                    return loop.run_until_complete(tracker.store_snapshot(snapshot))
-                finally:
-                    loop.close()
- 
-            logger.info("storing_assessment_snapshot", ticker=ticker,
-                        company_id=company_id)
- 
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-                future = executor.submit(_store_history)
-                assessment_id = future.result(timeout=30)
- 
+
+            logger.info("storing_assessment_snapshot", ticker=ticker, company_id=company_id)
+
+            # Store snapshot synchronously to ensure it completes
+            assessment_id = asyncio.run(tracker.store_snapshot(snapshot))
+
             logger.info(
                 "assessment_history_tracked",
                 ticker=ticker,
@@ -455,20 +444,12 @@ class ScoringIntegrationService:
                 score=float(final_score),
                 assessment_id=assessment_id,
             )
- 
         except Exception as e:
             logger.warning(
                 "assessment_history_tracking_failed",
                 ticker=ticker,
                 error=str(e),
             )
-
-        logger.info(
-            "score_company_completed",
-            ticker=ticker,
-            final_score=float(final_score),
-            evidence_count=total_evidence,
-        )
         
         return result
 

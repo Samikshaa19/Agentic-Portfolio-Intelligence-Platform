@@ -545,16 +545,45 @@ elif selected_view == "🏢 Company Detail":
 
 elif selected_view == "📈 Historical Trends":
     section_header("📈 Historical Trends")
+ 
+    col1, col2 = st.columns([3, 1])
+    with col1:
+        selected_hist_ticker = st.selectbox(
+            "Select Company to View History",
+            KNOWN_TICKERS,
+            index=KNOWN_TICKERS.index(get_selected_ticker())
+                  if get_selected_ticker() in KNOWN_TICKERS else 0,
+            key="historical_trends_ticker",
+        )
+    with col2:
+        st.write("")
+        st.write("")
+        if st.button("📊 Load History", type="primary", use_container_width=True):
+            st.session_state["active_ticker"] = selected_hist_ticker
+            st.session_state["history_loaded"] = True
+            st.session_state["cache_version"] = st.session_state.get("cache_version", 0) + 1
+            st.rerun()
+ 
+    if "history_loaded" not in st.session_state:
+        st.info("👆 Select a company above and click **📊 Load History** to begin.")
+        st.stop()
+ 
     ticker = get_selected_ticker()
     st.subheader(f"Assessment History — {ticker}")
-
+ 
+    # Resolve company_id from ticker — get_company_history expects UUID not ticker
+    with st.spinner(f"Resolving company ID for {ticker}..."):
+        co_for_history = get_portfolio_db_reader().get_company(ticker)
+    if co_for_history is None:
+        st.error(f"Could not resolve company ID for **{ticker}**. Ensure the DAG has scored this company.")
+        st.stop()
+ 
     with st.spinner(f"Loading history for {ticker}..."):
-        history = load_history(ticker, limit=20)
-
+        history = load_history(co_for_history.company_id, limit=20)
     if not history:
         st.info(f"No historical assessments found for {ticker}.")
         st.stop()
-
+ 
     rows = []
     for snapshot in history:
         rows.append({
@@ -564,7 +593,7 @@ elif selected_view == "📈 Historical Trends":
             "Org-AI-R": round(snapshot.overall_score, 1),
             "Fund ID":  snapshot.fund_id,
         })
-
+ 
     df_hist = pd.DataFrame(rows)
     fig = px.line(df_hist, x="Date", y="Org-AI-R",
                   markers=True, title=f"{ticker} — Org-AI-R over Time")
