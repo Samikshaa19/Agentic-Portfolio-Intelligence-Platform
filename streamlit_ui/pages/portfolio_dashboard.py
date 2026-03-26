@@ -56,7 +56,7 @@ st.set_page_config(
     layout="wide",
 )
 apply_page_theme()
-page_header("Portfolio Dashboard", "Integrated CS1-CS4 view for IC meetings")
+page_header("Portfolio Dashboard","")
 
 # ── Known tickers ─────────────────────────────────────────────────────────────
 @st.cache_data(ttl=600, show_spinner=False)

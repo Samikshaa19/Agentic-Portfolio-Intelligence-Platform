@@ -188,11 +188,11 @@ async def run_due_diligence_endpoint(
             assessment_type=assessment_type,
         )
 
+        # Metrics are recorded inside run_due_diligence() to avoid duplication
         state = await run_due_diligence(
             company_id=company_id,
             assessment_type=assessment_type,
         )
-
         # Extract Org-AI-R for logging (may be None if scoring agent failed)
         scoring = state.get("scoring_result") or {}
         org_air = scoring.get("org_air")

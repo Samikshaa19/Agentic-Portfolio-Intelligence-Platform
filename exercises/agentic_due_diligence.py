@@ -26,10 +26,17 @@ Or import run_due_diligence() in other scripts:
 
 import asyncio
 import uuid
+import structlog
 
 from agents.state import DueDiligenceState, build_initial_state
 from agents.supervisor import dd_graph
+from observability.metrics import (
+    record_workflow_started,
+    record_workflow_complete,
+    record_workflow_failed,
+)
 
+logger = structlog.get_logger(__name__)
 
 async def run_due_diligence(
     company_id: str,
@@ -66,20 +73,54 @@ async def run_due_diligence(
             result["completed_at"]               — timestamp when done
             result["messages"]                   — full audit trail
     """
-    initial_state: DueDiligenceState = build_initial_state(
-        company_id, assessment_type, "analyst"
+    logger.info(
+        "workflow_starting",
+        company_id=company_id,
+        assessment_type=assessment_type,
+        action="calling_record_workflow_started",
     )
+    record_workflow_started(assessment_type)
+    logger.info("workflow_metric_started_recorded", assessment_type=assessment_type)
 
-    # Each run gets a unique thread_id so LangGraph checkpoints it separately.
-    # This is important for HITL — if the workflow pauses for human approval,
-    # LangGraph uses this ID to resume the right job when approval comes in.
-    config = {
-        "configurable": {
-            "thread_id": f"dd-{company_id}-{uuid.uuid4()}"
+    try:
+        initial_state: DueDiligenceState = build_initial_state(
+            company_id, assessment_type, "analyst"
+        )
+
+        # Each run gets a unique thread_id so LangGraph checkpoints it separately.
+        # This is important for HITL — if the workflow pauses for human approval,
+        # LangGraph uses this ID to resume the right job when approval comes in.
+        config = {
+            "configurable": {
+                "thread_id": f"dd-{company_id}-{uuid.uuid4()}"
+            }
         }
-    }
 
-    return await dd_graph.ainvoke(initial_state, config)
+        result = await dd_graph.ainvoke(initial_state, config)
+
+        logger.info(
+            "workflow_completed",
+            company_id=company_id,
+            assessment_type=assessment_type,
+            action="calling_record_workflow_complete",
+        )
+        record_workflow_complete(assessment_type)
+        logger.info("workflow_metric_complete_recorded", assessment_type=assessment_type)
+
+        return result
+
+    except Exception as e:
+        # Record failure metric before re-raising
+        logger.error(
+            "workflow_failed",
+            company_id=company_id,
+            assessment_type=assessment_type,
+            error=str(e),
+            action="calling_record_workflow_failed",
+        )
+        record_workflow_failed(assessment_type)
+        logger.info("workflow_metric_failed_recorded", assessment_type=assessment_type)
+        raise
 
 
 async def main():

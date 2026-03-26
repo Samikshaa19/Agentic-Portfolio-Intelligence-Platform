@@ -4,9 +4,12 @@ from fastapi.responses import JSONResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
-import observability.metrics 
 from starlette.responses import Response
 from app.routers import due_diligence
+
+# Import prometheus REGISTRY and metrics at module level to ensure proper registration
+from prometheus_client import generate_latest, CONTENT_TYPE_LATEST, REGISTRY
+import observability.metrics  # This import registers all dd_* metrics to REGISTRY
 
 # ── FIX: Disable LiteLLM background logging to prevent "Task was destroyed" warnings ──
 import litellm
@@ -101,8 +104,33 @@ def root():
 
 @app.get("/metrics", include_in_schema=True)
 def metrics() -> Response:
-    from prometheus_client import generate_latest, CONTENT_TYPE_LATEST, REGISTRY
     return Response(content=generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
+
+@app.get("/metrics/debug", include_in_schema=True)
+def metrics_debug():
+    """Debug endpoint to show workflow metrics in JSON format."""
+    output = generate_latest(REGISTRY).decode('utf-8')
+
+    # Extract workflow metrics
+    workflow_metrics = {}
+    for line in output.split('\n'):
+        if line.startswith('dd_workflows_') and not line.startswith('#'):
+            parts = line.split()
+            if len(parts) >= 2:
+                metric_with_labels = parts[0]
+                value = parts[1]
+                workflow_metrics[metric_with_labels] = float(value)
+
+    # Count total registrations
+    all_dd_metrics = [line for line in output.split('\n')
+                      if line.startswith('# HELP dd_')]
+
+    return {
+        "total_dd_metrics_registered": len(all_dd_metrics),
+        "workflow_metrics": workflow_metrics,
+        "workflow_metrics_count": len(workflow_metrics),
+        "hint": "If workflow_metrics is empty, metrics haven't been incremented yet"
+    }
 
 @app.get("/health")
 def health_check():
