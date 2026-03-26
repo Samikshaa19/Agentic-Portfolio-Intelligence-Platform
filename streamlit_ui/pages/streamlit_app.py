@@ -14,8 +14,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from streamlit_ui.utils.theme import apply_page_theme, page_header
 
-st.set_page_config(page_title="SEC Documents", layout="centered")
+st.set_page_config(page_title="SEC Documents", layout="wide")
 apply_page_theme()
+
+with st.sidebar:
+    st.markdown("""
+        <div class="sidebar-title">
+            <h2>📄 SEC Collector</h2>
+            <p>Download SEC filings via Airflow</p>
+        </div>
+    """, unsafe_allow_html=True)
 
 DEFAULT_API_BASE = os.getenv("API_BASE_URL", "http://127.0.0.1:8000/api/v1")
 
