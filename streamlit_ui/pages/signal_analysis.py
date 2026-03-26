@@ -8,11 +8,19 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from streamlit_ui.utils.api_client import APIClient
-from streamlit_ui.utils.theme import apply_page_theme, page_header
+from streamlit_ui.utils.theme import apply_page_theme, page_header, section_header
 
 st.set_page_config(page_title="Signal Analysis", layout="wide")
 
 apply_page_theme()
+
+with st.sidebar:
+    st.markdown("""
+        <div class="sidebar-title">
+            <h2>📡 Signal Analysis</h2>
+            <p>AI readiness signals across portfolio</p>
+        </div>
+    """, unsafe_allow_html=True)
 
 # Initialize API client
 api = APIClient()
@@ -65,8 +73,7 @@ if not companies_data:
 # Convert to DataFrame
 df = pd.DataFrame(companies_data)
 
-# Tabs
-st.subheader("Company Rankings")
+section_header("Company Rankings")
 
 # Ranking options
 rank_by = st.radio(
@@ -97,19 +104,18 @@ display_df.columns = ['Rank', 'Company', 'Ticker', 'Score']
 # Color code scores
 def color_score(val):
     if val >= 70:
-        return 'background-color: #d4edda'
+        return 'background-color: #14532d; color: #86efac'
     elif val >= 60:
-        return 'background-color: #fff3cd'
+        return 'background-color: #713f12; color: #fef08a'
     else:
-        return 'background-color: #f8d7da'
+        return 'background-color: #7f1d1d; color: #fecaca'
 
 styled_df = display_df.style.applymap(color_score, subset=['Score'])
 styled_df = styled_df.format({'Score': '{:.1f}'})
 
 st.dataframe(styled_df, use_container_width=True, hide_index=True)
 
-# Top 5 visualization
-st.subheader("Top 5 Companies")
+section_header("Top 5 Companies")
 
 top_5 = sorted_df.head(5)
 
@@ -120,9 +126,18 @@ fig = px.bar(
     orientation='h',
     title=f"Top 5 by {rank_by}",
     text=score_col,
-    hover_data=['ticker']
+    hover_data=['ticker'],
+    template="plotly_dark",
+    color=score_col,
+    color_continuous_scale="RdYlGn",
+    range_color=[0, 100],
 )
-fig.update_layout(yaxis={'categoryorder':'total ascending'})
+fig.update_layout(
+    yaxis={'categoryorder': 'total ascending'},
+    paper_bgcolor='rgba(0,0,0,0)',
+    plot_bgcolor='rgba(0,0,0,0)',
+    coloraxis_showscale=False,
+)
 fig.update_traces(texttemplate='%{text:.1f}', textposition='outside')
 st.plotly_chart(fig, use_container_width=True)
 

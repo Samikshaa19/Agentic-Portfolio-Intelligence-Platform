@@ -8,11 +8,19 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from streamlit_ui.utils.api_client import APIClient
-from streamlit_ui.utils.theme import apply_page_theme, page_header
+from streamlit_ui.utils.theme import apply_page_theme, page_header, section_header
 
 st.set_page_config(page_title="Scoring & Memo", layout="wide")
 
 apply_page_theme()
+
+with st.sidebar:
+    st.markdown("""
+        <div class="sidebar-title">
+            <h2>📝 Scoring & Memo</h2>
+            <p>AI Readiness scores & PE investment memo</p>
+        </div>
+    """, unsafe_allow_html=True)
 
 api = APIClient()
 
@@ -127,7 +135,7 @@ st.divider()
 # ── Tabs ──
 tab_overview, tab_memo = st.tabs(["Score Overview", "Investment Memo"])
 with tab_overview:
-    st.subheader(f"Scores for {company_name} ({ticker})")
+    section_header(f"Scores for {company_name} ({ticker})")
 
     org_air_data = st.session_state.get("cached_org_air", {})
     vr_score = vr_result.get("vr_score", 0)
@@ -143,23 +151,25 @@ with tab_overview:
 
     with c_center:
         st.markdown(
-            "<h3 style='text-align:center;'> Final AI Readiness Score</h3>",
+            "<h3 style='text-align:center; color:var(--text-secondary);'>Final AI Readiness Score</h3>",
             unsafe_allow_html=True
         )
         st.markdown(
-            f"<h1 style='text-align:center; font-size:56px; margin-top:0;'>"
+            f"<h1 style='text-align:center; font-size:56px; margin-top:0; font-weight:800;"
+            f"background:var(--gradient-hero); -webkit-background-clip:text;"
+            f"-webkit-text-fill-color:transparent; background-clip:text;'>"
             f"{final_score:.1f} / 100"
             f"</h1>",
             unsafe_allow_html=True
         )
 
-    st.markdown("---")
+    st.divider()
 
     # ======================================================
     # ROW 2 — V^R STRUCTURAL BREAKDOWN
     # ======================================================
 
-    st.markdown("### V^R Structural Breakdown")
+    section_header("V^R Structural Breakdown")
 
     col1, col2, col3 = st.columns(3)
 
@@ -167,13 +177,13 @@ with tab_overview:
     col2.metric("CV Penalty", f"-{vr_comp.get('cv_penalty_amount', 0):.1f} pts")
     col3.metric("TC Penalty", f"-{vr_comp.get('tc_penalty_amount', 0):.1f} pts")
 
-    st.markdown("---")
+    st.divider()
 
     # ======================================================
-    # ROW 3 — HR STRUCTURAL BREAKDOWN 
+    # ROW 3 — HR STRUCTURAL BREAKDOWN
     # ======================================================
 
-    st.markdown("### H^R Structural Breakdown")
+    section_header("H^R Structural Breakdown")
 
     #org_air = org_air_data.get("org_air_score")
     hr = org_air_data.get("hr_score")
@@ -213,7 +223,7 @@ with tab_overview:
 
     
 
-    st.markdown("---")
+    st.divider()
 
     # ======================================================
     # ROW 4 — DIMENSION BAR CHART
@@ -313,7 +323,7 @@ with tab_overview:
 #  TAB 2: Investment Memo
 # ═══════════════════════════════════════════
 with tab_memo:
-    st.subheader(f"Investment Memo — {company_name} ({ticker})")
+    section_header(f"Investment Memo — {company_name} ({ticker})")
 
     btn_col1, btn_col2 = st.columns([1, 1])
     with btn_col1:
