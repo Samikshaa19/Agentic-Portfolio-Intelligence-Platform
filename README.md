@@ -1,37 +1,43 @@
-# PE Org-AI-R Platform
+# PE Org-AI-R — Agentic Portfolio Intelligence
 
-> **Private Equity AI Readiness Assessment Platform**
-> Quantifying the Say-Do Gap Between AI Claims and AI Investment
+> **Case Study 5 — Capstone Submission**
+> *"Claude, prepare the IC meeting for NVIDIA."*
 
 **Authors:** Prachi Pradhan · Samiksha Gupta · Siddharth Shukla
 **Course:** Big Data and Intelligent Analytics — Northeastern University, Spring 2026
-**Instructor:** Sri Krishnamurthy
+**Instructor:** Sri Krishnamurthy, CFA — QuantUniversity
 
+[![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-4A90D9)](https://github.com/langchain-ai/langgraph)
+[![MCP](https://img.shields.io/badge/MCP-FastMCP-blueviolet)](https://github.com/jlowin/fastmcp)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110-009688?logo=fastapi)](https://fastapi.tiangolo.com)
 [![Snowflake](https://img.shields.io/badge/Snowflake-Database-29B5E8?logo=snowflake)](https://snowflake.com)
 [![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B?logo=streamlit)](https://streamlit.io)
 [![ChromaDB](https://img.shields.io/badge/ChromaDB-RAG-orange)](https://docs.trychroma.com)
-[![Airflow](https://img.shields.io/badge/Airflow-2.x-017CEE?logo=apacheairflow)](https://airflow.apache.org)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python)](https://python.org)
+[![Prometheus](https://img.shields.io/badge/Prometheus-Metrics-E6522C?logo=prometheus)](https://prometheus.io)
 
 ---
 
 ## Table of Contents
 
-- [Overview](#overview)
-- [The Org-AI-R Formula](#the-org-ai-r-formula)
-- [Architecture](#architecture)
-- [Project Structure](#project-structure)
-- [Case Studies](#case-studies)
-- [Target Companies](#target-companies)
+- [What Is This?](#what-is-this)
+- [Platform Background (CS1–CS4)](#platform-background-cs1cs4)
+- [CS5: Agentic Intelligence Layer](#cs5-agentic-intelligence-layer)
+  - [MCP Server](#mcp-server)
+  - [LangGraph Agent Workflow](#langgraph-agent-workflow)
+  - [Specialist Agents](#specialist-agents)
+  - [Human-in-the-Loop Gate](#human-in-the-loop-gate)
+  - [Mem0 Semantic Memory](#mem0-semantic-memory)
+  - [Portfolio Data Service](#portfolio-data-service)
+  - [Fund-AI-R Calculator](#fund-ai-r-calculator)
+  - [Assessment History Tracking](#assessment-history-tracking)
+  - [Portfolio Dashboard](#portfolio-dashboard)
+  - [Prometheus Observability](#prometheus-observability)
 - [Prerequisites](#prerequisites)
 - [Installation & Setup](#installation--setup)
-- [Configuration](#configuration)
-- [Running the Platform](#running-the-platform)
-- [API Documentation](#api-documentation)
-- [Scoring Pipeline](#scoring-pipeline)
-- [RAG & Search Pipeline (CS4)](#rag--search-pipeline-cs4)
-- [Evidence Collection](#evidence-collection)
+- [Running the Agentic Workflow](#running-the-agentic-workflow)
+- [API Reference](#api-reference)
+- [Target Companies](#target-companies)
 - [Testing](#testing)
 - [Deployment](#deployment)
 - [Known Limitations](#known-limitations)
@@ -41,223 +47,387 @@
 
 ---
 
-## Overview
+## What Is This?
 
-The PE Org-AI-R platform helps private equity firms assess the **AI readiness** of portfolio companies and acquisition targets. It exposes the **Say-Do Gap** — the difference between what companies claim about AI in SEC filings versus their actual AI investment signals.
+PE Org-AI-R is a private equity AI readiness assessment platform. It quantifies the **Say-Do Gap** — the difference between what companies claim about AI in their public filings versus what their actual investment signals show.
 
-**CS4 extends the platform with a full RAG & Search pipeline** that answers the IC's core question: *"Why did JPMorgan score 72 on AI Governance?"* — with cited evidence, identified gaps, and an LLM-generated IC memo paragraph.
+CS5 is the capstone: it takes the scoring, evidence, and RAG infrastructure built across CS1–CS4 and wraps it in an **intelligent agent system**. An analyst can trigger a full autonomous due diligence workflow with a single command. The agents call the existing APIs as tools via the Model Context Protocol (MCP), orchestrate complex multi-step analysis through LangGraph, and produce IC-ready output — scores, justifications, gap analysis, and value creation plans — without any manual steps.
 
-### Core Capabilities
-
-| Capability | Description |
-|---|---|
-| Say-Do Gap Analysis | Compares AI rhetoric in SEC filings vs. actual investment signals |
-| Multi-Dimensional Scoring | Evaluates 7 weighted AI-readiness dimensions |
-| Full Org-AI-R Pipeline | End-to-end: evidence → V^R → H^R → Synergy → Final Score |
-| Evidence Collection | Automated ingestion from SEC EDGAR, job boards, patents, websites |
-| **RAG Evidence Search** | **Hybrid ChromaDB + BM25 + RRF search over indexed evidence** |
-| **Score Justification** | **LLM-generated IC memos with cited evidence and gap analysis** |
-| **IC Meeting Prep** | **One-click package: strengths, risks, and justifications across all 7 dimensions** |
-| **HyDE Query Expansion** | **Hypothetical Document Embeddings improve retrieval recall** |
-| **Nightly Indexing DAG** | **Airflow pipeline keeps ChromaDB fresh from CS2 signals** |
-| Investment Memo Generation | PE-style memos via Claude AI (Anthropic) |
-
-### Deployed Links
+### Live Links
 
 | Resource | URL |
 |---|---|
-| Live Application | http://3.238.229.221:8501/ |
-| Swagger API | http://3.238.229.221:8000/docs |
+| Application | http://100.49.44.155:8501/ |
+| API Docs (Swagger) | http://100.49.44.155:8501/docs |
+| Prometheus Metrics | http://100.49.44.155:8501/metrics |
 | Codelab | https://codelabs-preview.appspot.com/?file_id=1kX1iQqu4YM3XUEZyI9U2A-_b2k6D39ZAeFSnF4FmIyA#0 |
-| Video Presentation | [Watch on SharePoint](https://northeastern-my.sharepoint.com/:v:/r/personal/shukla_sid_northeastern_edu/Documents/Recordings/Meeting%20in%20Big%20Data-20260313_153232-Meeting%20Recording.mp4?csf=1&web=1&e=BUMptU&nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJTdHJlYW1XZWJBcHAiLCJyZWZlcnJhbFZpZXciOiJTaGFyZURpYWxvZy1MaW5rIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXcifX0%3D) |
+| Video Presentation | [Watch on SharePoint](https://northeastern-my.sharepoint.com/:v:/r/personal/shukla_sid_northeastern_edu/Documents/Recordings/Meeting%20in%20Big%20Data-20260313_153232-Meeting%20Recording.mp4?csf=1&web=1&e=BUMptU) |
 
 ---
 
-## The Org-AI-R Formula
+## Platform Background (CS1–CS4)
+
+CS5 is built on top of four prior case studies. Each contributes APIs and data that the agents call as MCP tools. No mock data — all agent tool calls hit real CS1–CS4 services.
+
+```
+CS1 — Platform Foundation
+  Company service, Snowflake schema, Redis cache, assessment state machine, FastAPI
+
+CS2 — Evidence Collection
+  SEC EDGAR pipeline, job signals, patent signals, tech stack detection,
+  leadership signals (LLM-extracted from company websites via Claude API)
+
+CS3 — AI Scoring Engine
+  V^R / H^R / Synergy / Org-AI-R calculators, rubric scorer (Levels 1–5),
+  confidence intervals, Say Score gap analysis
+
+CS4 — RAG & Search
+  Hybrid ChromaDB + BM25 + RRF retrieval, HyDE query expansion,
+  LLM-generated IC memos with cited evidence, nightly Airflow indexing DAG
+```
+
+### The Org-AI-R Formula
 
 ```
 Org-AI-Rⱼ,ₜ = (1 − β) · [α · V^R_org,j(t) + (1 − α) · H^R_org,k(t)] + β · Synergy(V^R, H^R)
 ```
 
-| Symbol | Value | Description |
+| Symbol | Value | Meaning |
 |:---:|:---:|---|
-| α | 0.60 | Idiosyncratic weight (company-specific factors) |
-| β | 0.12 | Synergy weight (alignment effects) |
-| λ | 0.25 | Non-compensatory CV penalty coefficient |
-| δ | 0.15 | Position adjustment coefficient |
+| α | 0.60 | Idiosyncratic weight (company-specific) |
+| β | 0.12 | Synergy weight |
+| λ | 0.25 | CV penalty coefficient |
+| δ | 0.15 | Position adjustment |
 
-### V^R Formula (Venture Readiness)
-
-```
-V^R = D̄_w × (1 − 0.25 × CV_D) × TalentRiskAdj
-TalentRiskAdj = 1 − 0.15 × max(0, TC − 0.25)
-```
-
-### H^R Formula (Industry Readiness)
-
-```
-H^R = H^R_base × (1 + 0.15 × PositionFactor)
-```
+Scores are computed across **7 AI-readiness dimensions**: Data Infrastructure (25%), AI Governance (20%), Technology Stack (15%), Talent & Skills (15%), Leadership & Vision (10%), Use Case Portfolio (10%), Culture & Change (5%).
 
 ---
 
-## Architecture
+## CS5: Agentic Intelligence Layer
+
+CS5 adds two new architectural layers on top of CS1–CS4:
 
 ```
-CS1 (Company Service)  CS2 (Evidence Collection)  CS3 (Scoring Engine)
-        │                        │                         │
-        └────────────────────────┼─────────────────────────┘
-                                 │
-                         CS4 RAG Service
-                                 │
-              ┌──────────────────┼──────────────────┐
-              │                  │                  │
-     HybridRetriever      JustificationPipeline   AirflowDAG
-     (ChromaDB+BM25+RRF)  (Match→Gaps→LLM)       (Nightly Index)
-              │                  │
-      HyDERetriever         ICOrchestrator
-      (Query Expansion)     (7-dim Package)
-              │
-       FastAPI Endpoints          Streamlit UI
-       /search                    Investment Search
-       /search/dimensions         Score Justification
-       /justify                   IC Meeting Prep
-       /rag/ic-prep               Assessment Dashboard
+╔══════════════════════════════════════════════════════════════════════╗
+║  ORCHESTRATION LAYER  (Lab 10 — LangGraph)                          ║
+║                                                                      ║
+║   Supervisor ──► SEC Analyst ──► Scoring ──► Evidence ──► Value     ║
+║        │                              │              │               ║
+║        └──────────── HITL Gate ───────┘──────────────┘               ║
+║                  (auto-approve in exercise mode)                     ║
+╠══════════════════════════════════════════════════════════════════════╣
+║  MCP SERVER  (Lab 9 — FastMCP)                                       ║
+║                                                                      ║
+║   8 Tools · 1 Resource · 4 Prompt Templates                         ║
+║   Wraps CS1–CS4 APIs as structured agent-callable tools             ║
+╠══════════════════════════════════════════════════════════════════════╣
+║  INTEGRATION / SUPPORT  (Both Labs)                                  ║
+║                                                                      ║
+║   PortfolioDataService · HistoryTracker · Fund-AI-R · Metrics       ║
+╠══════════════════════════════════════════════════════════════════════╣
+║  CS1   CS2   CS3   CS4  — existing platform (background)            ║
+╚══════════════════════════════════════════════════════════════════════╝
 ```
 
----
-
-## Project Structure
+### CS5 File Map
 
 ```text
 pe-org-air-platform/
 │
-├── app/
-│   ├── main.py
-│   ├── models/
-│   ├── routers/
-│   │   ├── search.py              ← CS4: hybrid evidence search
-│   │   ├── justify.py             ← CS4: RAG score justification
-│   │   └── ic_prep.py             ← CS4: IC meeting package
-│   ├── services/
-│   │   ├── retrieval/
-│   │   │   ├── hybrid.py          ← HybridRetriever + HyDERetriever
-│   │   │   └── dimension_mapper.py
-│   │   ├── generation/
-│   │   │   └── generator.py       ← CitedEvidence + _match_to_rubric()
-│   │   ├── justification/
-│   │   │   ├── generate_justification.py
-│   │   │   ├── gap_analysis.py    ← _identify_gaps() + _assess_strength()
-│   │   │   └── llm_orchestration.py
-│   │   ├── workflows/
-│   │   │   ├── ic_orchestrator.py
-│   │   │   └── ic_strengths_risks.py
-│   │   ├── integration/
-│   │   │   ├── cs1_company_service.py
-│   │   │   ├── cs2_client.py
-│   │   │   └── cs3_client.py
-│   │   └── llm/
-│   │       └── router.py          ← LiteLLM multi-provider router
-│   ├── scoring/
-│   └── pipelines/
+├── mcp/
+│   ├── server.py                    ← FastMCP server: tools, resource, prompts
+│   └── server_test.py               ← Active test version (standalone)
 │
-├── streamlit_ui/
-│   ├── home.py
-│   ├── pages/
-│   │   ├── assessment.py          ← CS4: Org-AI-R score breakdown
-│   │   ├── justification.py       ← CS4: RAG score justification
-│   │   ├── ic_prep.py             ← CS4: IC meeting package
-│   │   ├── investment_search.py   ← CS4: hybrid evidence search (3 tabs)
-│   │   ├── collection_dashboard.py
-│   │   ├── data_management.py
-│   │   ├── hr_calculator.py
-│   │   ├── scoring_memo.py
-│   │   ├── signal_analysis.py
-│   │   └── vr_calculator.py
-│   └── utils/
-│       ├── api_client.py
-│       └── shared.py              ← CS4: shared constants + helpers
+├── agents/
+│   ├── state.py                     ← DueDiligenceState TypedDict + build_initial_state()
+│   ├── specialists.py               ← 4 specialist agent classes
+│   ├── supervisor.py                ← Supervisor + HITL + graph wiring + dd_graph
+│   └── memory.py                    ← Mem0 semantic memory (bonus)
 │
-├── airflow/
-│   ├── dags/
-│   │   └── evidence_indexing_dag.py  ← CS4: nightly ChromaDB indexing
-│   ├── Dockerfile
-│   └── docker-compose-airflow.yml
+├── observability/
+│   └── metrics.py                   ← Prometheus counters, histograms, gauges
 │
-├── scripts/
-│   └── populate_chromadb.py       ← CS4: local ChromaDB population
+├── exercises/
+│   └── agentic_due_diligence.py     ← Workflow entry point (Task 10.4)
 │
-├── tests/
-│   └── cs4/
-│       ├── test_justify_api.py
-│       ├── test_hyde_wiring.py
-│       ├── test_gap_analysis.py
-│       ├── test_hybrid.py
-│       └── test_evidence_indexing_dag.py
+├── dashboard/
+│   └── components/
+│       └── evidence_display.py      ← CS5 portfolio dashboard component
 │
-├── chroma_data/                   ← local ChromaDB (gitignored)
-├── docker/
-│   └── docker-compose.yml
-├── .env.example
-├── pyproject.toml
-└── README.md
+└── app/services/
+    ├── integration/
+    │   └── portfolio_data_service.py    ← Unified CS1–CS4 data gateway
+    ├── analytics/
+    │   └── fund_air.py                  ← Fund-AI-R portfolio calculator
+    └── tracking/
+        └── history_tracker.py           ← Assessment history store
 ```
 
 ---
 
-## Case Studies
+### MCP Server
 
-### Case Study 1 — Platform Foundation
-Company service, Snowflake schema, Redis caching, assessment state machine, FastAPI endpoints.
+**File:** `mcp/server.py`
 
-### Case Study 2 — Evidence Collection
-SEC EDGAR pipeline, job signal collector, patent signals, tech stack detection, leadership scoring, Say Score analyzer.
+The MCP server exposes the entire CS1–CS4 platform as structured tools that any MCP-compatible agent can call — including the LangGraph specialists and Claude Desktop.
 
-### Case Study 3 — AI Scoring Engine
-Evidence mapper, rubric scorer, V^R / H^R / Synergy / Org-AI-R calculators, Glassdoor collector, board analyzer, confidence intervals.
+#### Tools (8 total)
 
-### Case Study 4 — RAG & Search
+| Tool | Calls Into | Description |
+|---|:---:|---|
+| `get_portfolio` | CS1 | All portfolio companies with scores and deltas |
+| `get_company` | CS1 | Full view for one company by ticker |
+| `get_assessment` | CS3 | Org-AI-R score + all dimension scores |
+| `get_evidence` | CS2 | Signals filtered by company + dimension |
+| `get_justification` | CS4 | RAG-powered dimension explanation with cited evidence |
+| `project_ebitda_impact` | CS3+CS4 | EBITDA uplift: conservative / base / optimistic scenarios |
+| `run_gap_analysis` | CS3+CS4 | Dimension gaps + ranked 100-day improvement plan |
+| `get_portfolio_summary` | CS1 | Fund-AI-R metrics + concentration analysis |
 
-| Description |
-|---|
-| CS1 Company Service Client — TTL-cached company context |
-| CS2 Evidence Client — rich content paragraph builder |
-| CS3 Scoring Client — dimension scores + rubric data |
-| Dimension Mapper — CS2 signals → 7 dimensions with weights |
-| HybridRetriever — ChromaDB dense + BM25 sparse + RRF fusion |
-| Evidence Indexing DAG — nightly Airflow pipeline to ChromaDB |
-| Analyst Notes Collector — submit interviews and DD findings |
-| HyDERetriever — hypothetical document embedding query expansion |
-| Evidence Matcher — `_match_to_rubric()` with keyword scoring |
-| Gap Analysis — `_identify_gaps()` and `_assess_strength()` |
-| LLM Orchestration — IC memo generation with PII/injection protection |
-| Justification Coordinator — `generate_justification()` wiring |
-| IC Orchestrator — `prepare_meeting()` across all 7 dimensions |
-| Strengths & Risks — Level ≥ 4 strengths, talent/evidence risks |
-| Search API — `GET /search` and `GET /search/dimensions` |
-| Justification API — `POST /justify` with HyDE retriever |
-| IC Prep API — `POST /rag/ic-prep` with focus_dimensions |
-| Test Suite — justify API, HyDE wiring, gap analysis |
+#### Resource
+
+| Resource | Description |
+|---|---|
+| `org_air_rubric` | Full Markdown rubric — all 7 dimensions at all 5 levels (1 = Foundational → 5 = Excellent) |
+
+#### Prompt Templates
+
+| Prompt | Purpose |
+|---|---|
+| `due_diligence` | Structured IC meeting preparation |
+| `score_explanation` | Explain why a company received a given dimension score |
+| `gap_analysis` | Value creation initiative recommendations |
+| `investment_memo` | PE-style investment memo generation |
+
+#### Starting the MCP Server
+
+```bash
+# Standalone — for Claude Desktop or testing (stdio transport)
+python mcp/server.py
+
+# The FastAPI backend must be running first:
+poetry run uvicorn app.main:app --reload --port 8000
+```
 
 ---
 
-## Target Companies
+### LangGraph Agent Workflow
 
-| Sector | Ticker | Company |
-|---|:---:|---|
-| Manufacturing | CAT | Caterpillar Inc. |
-| Manufacturing | DE | Deere & Company |
-| Manufacturing | GE | General Electric Co. |
-| Healthcare | UNH | UnitedHealth Group |
-| Healthcare | HCA | HCA Healthcare |
-| Services | ADP | Automatic Data Processing |
-| Services | PAYX | Paychex Inc. |
-| Retail | WMT | Walmart Inc. |
-| Retail | TGT | Target Corporation |
-| Retail | DG | Dollar General Corp. |
-| Financial | JPM | JPMorgan Chase |
-| Financial | GS | Goldman Sachs |
-| Technology | NVDA | NVIDIA Corporation |
+**Files:** `agents/state.py`, `agents/supervisor.py`, `agents/specialists.py`
+
+The workflow uses the **supervisor-worker pattern**: a central `supervisor_node` reads the shared `DueDiligenceState` after every agent run and routes to whichever agent should run next. Each specialist fills in exactly one output field, then returns control to the supervisor.
+
+#### Workflow Graph
+
+```
+[START]
+   │
+   ▼
+supervisor_node  ◄────────────────────────────────────────┐
+   │                                                       │
+   ├── sec_analysis is None?     ──► sec_analyst_node ─────┤
+   │                                 (calls get_evidence)  │
+   │                                                       │
+   ├── scoring_result is None?   ──► scorer_node ──────────┤
+   │                                 (calls get_assessment) │
+   │                                 may set requires_approval=True
+   │                                       │
+   │                                       ▼
+   │                                 hitl_approval_node  ──┤
+   │                                 (auto-approve in ex.) │
+   │                                                       │
+   ├── evidence_justifications    ──► evidence_node ────────┤
+   │   is None?                       (calls get_justification)
+   │                                                       │
+   ├── value_creation_plan        ──► value_creator_node ──┤
+   │   is None? (full only)           (calls project_ebitda_impact
+   │                                   + run_gap_analysis)  │
+   │                                  may trigger HITL      │
+   │                                                       │
+   └── all outputs filled?        ──► complete_node ──► [END]
+                                       (stores to Mem0)
+```
+
+#### DueDiligenceState
+
+The shared state object — a LangGraph TypedDict — carries all agent outputs and workflow control signals:
+
+```python
+class DueDiligenceState(TypedDict):
+    # Inputs (set once at start)
+    company_id:      str
+    assessment_type: Literal["screening", "limited", "full"]
+    requested_by:    str
+
+    # Message bus — append-only audit trail across all agents
+    messages: Annotated[List[AgentMessage], operator.add]
+
+    # Agent outputs (None → filled as each agent runs)
+    sec_analysis:             Optional[Dict[str, Any]]
+    scoring_result:           Optional[Dict[str, Any]]
+    evidence_justifications:  Optional[Dict[str, Any]]
+    value_creation_plan:      Optional[Dict[str, Any]]
+
+    # HITL control
+    requires_approval: bool          # permanently True once triggered
+    approval_reason:   Optional[str]
+    approval_status:   Optional[Literal["pending", "approved", "rejected"]]
+
+    # Mem0 flag — prevents re-injection on repeated supervisor passes
+    mem0_recalled: Optional[bool]
+```
+
+#### Assessment Types
+
+| Type | Agents That Run |
+|---|---|
+| `"full"` | SEC Analyst → Scoring → Evidence → Value Creation |
+| `"limited"` | SEC Analyst → Scoring → Evidence |
+| `"screening"` | SEC Analyst → Scoring only |
+
+---
+
+### Specialist Agents
+
+**File:** `agents/specialists.py`
+
+Each agent is a class with a single async method that calls MCP tools and returns a state update dict.
+
+| Agent | Method | MCP Tools Called | Output Field |
+|---|---|---|---|
+| `SECAnalysisAgent` | `.analyze(state)` | `get_evidence` (SEC dimension) | `sec_analysis` |
+| `ScoringAgent` | `.calculate(state)` | `get_assessment` | `scoring_result` + optional HITL |
+| `EvidenceAgent` | `.justify(state)` | `get_justification` (per dimension) | `evidence_justifications` |
+| `ValueCreationAgent` | `.plan(state)` | `project_ebitda_impact`, `run_gap_analysis` | `value_creation_plan` + optional HITL |
+
+Each agent also appends an `AgentMessage` to `state["messages"]`, building a full audit trail.
+
+---
+
+### Human-in-the-Loop Gate
+
+**File:** `agents/supervisor.py` → `hitl_approval_node`
+
+HITL is triggered automatically by the scoring and value creation agents:
+
+| Trigger Condition | Reason |
+|---|---|
+| `org_air > 85` | Score unusually high — warrants analyst review |
+| `org_air < 40` | Score unusually low — potential data quality issue |
+| `ebitda_projection > 5%` | Large projected impact requires sign-off |
+
+Once `requires_approval = True`, the supervisor routes to `hitl_approval_node` before continuing. The flag is **permanent** — it stays `True` as a compliance audit record even after approval.
+
+In exercise mode: auto-approves immediately with `approved_by = "exercise_auto_approve"`.
+In production: the graph pauses at a LangGraph checkpoint and resumes on a Slack/email webhook.
+
+---
+
+### Mem0 Semantic Memory
+
+**File:** `agents/memory.py`
+
+Bonus feature. On the supervisor's first pass, it checks Mem0 for prior assessments of the same company and injects them as a `system` message into the state. This gives all subsequent agents historical context — trend data, prior gaps, past HITL events.
+
+```python
+# Injected as a system message on first supervisor pass:
+{
+    "role":       "system",
+    "content":    "Prior assessments for NVDA: [org_air=88.2 on 2026-01-15, ...]",
+    "agent_name": "mem0",
+    "timestamp":  ...
+}
+```
+
+After the workflow completes, `complete_node` stores the new findings back to Mem0 for future runs.
+
+> Uses in-memory backend in exercise mode. Install `mem0ai` for persistent cross-session storage.
+
+---
+
+### Portfolio Data Service
+
+**File:** `app/services/integration/portfolio_data_service.py`
+
+A unified data gateway that MCP tools call internally. Instead of each tool directly hitting CS1/CS2/CS3/CS4 endpoints, they go through `PortfolioDataService`, which handles auth, caching, and response normalisation.
+
+```python
+service = get_portfolio_data_service()
+
+await service.get_portfolio_view(fund_id="default")
+await service.get_company_view("NVDA")
+await service.get_assessment("NVDA")
+await service.get_evidence("NVDA", dimension="ai_governance")
+await service.get_justification("NVDA", "data_infrastructure")
+await service.get_dimension_scores("NVDA")
+```
+
+---
+
+### Fund-AI-R Calculator
+
+**File:** `app/services/analytics/fund_air.py`
+
+Computes portfolio-level AI readiness — a fund-wide composite of individual company Org-AI-R scores, weighted by portfolio allocation, with concentration risk metrics.
+
+Accessible via the `get_portfolio_summary` MCP tool or directly:
+
+```
+GET /api/v1/fund-air/{fund_id}
+```
+
+---
+
+### Assessment History Tracking
+
+**File:** `app/services/tracking/history_tracker.py`
+
+Stores every completed workflow run so analysts can track how a company's Org-AI-R score evolves over time. Used by `complete_node` to persist findings, by the portfolio dashboard for trend charts, and by Mem0 context injection.
+
+---
+
+### Portfolio Dashboard
+
+**File:** `dashboard/components/evidence_display.py`
+
+CS5 adds a Streamlit portfolio dashboard component that surfaces:
+
+- Portfolio-level Fund-AI-R score and per-company breakdown
+- Score delta since entry for each holding
+- Evidence signal counts per dimension
+- Live Prometheus charts: agent throughput, tool latency, HITL frequency
+
+---
+
+### Prometheus Observability
+
+**File:** `observability/metrics.py`
+
+Full instrumentation over the agent workflow, exposed at `GET /metrics`.
+
+#### Metrics Reference
+
+| Metric | Type | Labels | What It Measures |
+|---|---|---|---|
+| `dd_workflows_started_total` | Counter | `assessment_type` | Workflows triggered |
+| `dd_workflows_completed_total` | Counter | `assessment_type` | Successful completions |
+| `dd_workflows_failed_total` | Counter | `assessment_type` | Failed runs |
+| `dd_agent_duration_seconds` | Histogram | `agent_name` | Per-agent wall-clock time |
+| `dd_agent_invocations_total` | Counter | `agent_name`, `status` | Agent call counts |
+| `dd_active_agents` | Gauge | `agent_name` | Agents currently executing |
+| `dd_tokens_used_total` | Counter | `agent_name` | LLM token consumption |
+| `dd_mcp_tool_calls_total` | Counter | `tool_name`, `status` | MCP tool call volume |
+| `dd_mcp_tool_duration_seconds` | Histogram | `tool_name` | MCP tool latency |
+| `dd_hitl_approvals_total` | Counter | `reason`, `decision` | HITL events by trigger type |
+| `dd_agent_errors_total` | Counter | `agent_name` | Agent-level error counts |
+
+The `track_agent` async context manager handles metric recording automatically:
+
+```python
+async def sec_analyst_node(state):
+    async with track_agent("sec_analyst"):
+        return await sec_agent.analyze(state)
+```
 
 ---
 
@@ -266,31 +436,32 @@ Evidence mapper, rubric scorer, V^R / H^R / Synergy / Org-AI-R calculators, Glas
 - Python 3.11–3.13
 - Docker & Docker Compose 2.0+
 - Snowflake account (warehouse, database, schema)
+- Redis (local Docker or managed)
 - AWS account (S3 bucket + IAM credentials)
-- Anthropic API key (for justification + memo generation)
-- LiteLLM-compatible API key (OpenAI or Anthropic) for HyDE
+- Anthropic API key
+- OpenAI API key (optional LiteLLM fallback)
 
 ---
 
 ## Installation & Setup
 
-### 1. Clone the Repository
+### 1. Clone & Install
 
 ```bash
 git clone <repository-url>
 cd pe-org-air-platform
+poetry install
+playwright install chromium
 ```
 
-### 2. Configure Environment Variables
+### 2. Configure Environment
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env`:
-
 ```env
-# Snowflake
+# ── Snowflake ──────────────────────────────────────────────────────────
 SNOWFLAKE_ACCOUNT=your_account_identifier
 SNOWFLAKE_USER=your_username
 SNOWFLAKE_PASSWORD=your_password
@@ -298,350 +469,253 @@ SNOWFLAKE_DATABASE=PE_ORGAIR
 SNOWFLAKE_SCHEMA=PUBLIC
 SNOWFLAKE_WAREHOUSE=COMPUTE_WH
 
-# Redis
+# ── Redis ──────────────────────────────────────────────────────────────
 REDIS_HOST=redis
 REDIS_PORT=6379
 
-# AWS S3
+# ── AWS S3 ─────────────────────────────────────────────────────────────
 AWS_ACCESS_KEY_ID=your_access_key_id
 AWS_SECRET_ACCESS_KEY=your_secret_access_key
 AWS_REGION=us-east-1
 S3_BUCKET=your_s3_bucket_name
 
-# LLM (for justification + HyDE)
+# ── LLM ────────────────────────────────────────────────────────────────
 ANTHROPIC_API_KEY=your_anthropic_api_key
-OPENAI_API_KEY=your_openai_api_key       # optional fallback
+OPENAI_API_KEY=your_openai_api_key
 CLAUDE_MODEL=claude-haiku-4-5-20251001
 
-# Airflow (for evidence indexing DAG)
+# ── Airflow ────────────────────────────────────────────────────────────
 AIRFLOW_API_BASE=http://localhost:8080/api/v1
 CS2_API_BASE=http://host.docker.internal:8000/api/v1
 CS4_CHROMA_DIR=/opt/airflow/chroma_db
 ```
 
-### 3. Install Dependencies
+### 3. Start Infrastructure
 
 ```bash
-poetry install
-playwright install chromium
+# Redis
+docker run -d --name pe_orgair_redis -p 6379:6379 redis:alpine
+
+# FastAPI backend
+poetry run uvicorn app.main:app --reload --port 8000
 ```
 
-### 4. Populate ChromaDB (CS4)
+### 4. Populate ChromaDB
 
-Before using search or justification, index evidence into ChromaDB:
+Required for RAG-based justifications used by the Evidence Agent:
 
 ```bash
-# Start FastAPI first
-poetry run uvicorn app.main:app --reload --port 8000
-
-# Then populate ChromaDB from CS2 signals
 poetry run python scripts/populate_chromadb.py
 ```
 
-### 5. Run with Docker
+### 5. Start the MCP Server
 
 ```bash
-cd docker
-docker compose up -d
+# Must be running before agents invoke any tools
+python mcp/server.py
 ```
 
-### 6. Run Airflow (Evidence Indexing)
+### 6. Start the Streamlit UI
+
+```bash
+poetry run streamlit run streamlit_ui/home.py
+# http://localhost:8501
+```
+
+### 7. (Optional) Start Airflow
 
 ```bash
 cd airflow
 docker compose -f docker-compose-airflow.yml up -d
-```
-
-Airflow UI: `http://localhost:8080` (airflow / airflow)
-Enable the `evidence_indexing_nightly` DAG to run at 2 AM automatically, or trigger manually.
-
-### 7. Start the Streamlit UI
-
-```bash
-poetry run streamlit run streamlit_ui/home.py
-```
-
-UI: `http://localhost:8501`
-
----
-
-## Configuration
-
-### Environment Variables Reference
-
-| Variable | Required | Description |
-|---|:---:|---|
-| SNOWFLAKE_* | Yes | Snowflake connection credentials |
-| REDIS_HOST / REDIS_PORT | Yes | Redis cache |
-| AWS_* / S3_BUCKET | Yes | S3 for memos and Glassdoor data |
-| ANTHROPIC_API_KEY | Yes | LLM for justification + HyDE |
-| OPENAI_API_KEY | No | LiteLLM fallback provider |
-| AIRFLOW_API_BASE | No | Airflow REST API for DAG triggers |
-| CS2_API_BASE | No | CS2 signals endpoint (used by DAG) |
-| CS4_CHROMA_DIR | No | ChromaDB path inside Airflow container |
-
----
-
-## Running the Platform
-
-### Two terminals required
-
-```bash
-# Terminal 1 — FastAPI backend
-poetry run uvicorn app.main:app --reload --port 8000
-
-# Terminal 2 — Streamlit UI
-poetry run streamlit run streamlit_ui/home.py
-```
-
-### Collect Evidence
-
-```bash
-python scripts/collect_evidence.py --companies all --signals all
-python scripts/collect_evidence.py --companies JPM,GS --signals job,leadership
-```
-
-### Populate ChromaDB (CS4)
-
-```bash
-poetry run python scripts/populate_chromadb.py
+# UI: http://localhost:8080  (admin / admin123)
+# Enable: evidence_indexing_nightly DAG
 ```
 
 ---
 
-## API Documentation
+## Running the Agentic Workflow
 
-Interactive docs: `http://localhost:8000/docs`
+### Prerequisites Checklist
 
-### CS4 RAG Endpoints
+```
+✓  FastAPI backend    →  http://localhost:8000
+✓  MCP server         →  port 3000 (or stdio)
+✓  Redis              →  localhost:6379
+✓  ChromaDB populated →  scripts/populate_chromadb.py
+```
+
+### Run the Full Due Diligence Workflow
+
+```bash
+poetry run python exercises/agentic_due_diligence.py
+```
+
+Expected output (NVIDIA, full assessment):
+
+```
+============================================================
+PE Org-AI-R: Agentic Due Diligence
+============================================================
+
+Org-AI-R: 92.1
+HITL Required: True
+Status: approved
+
+All data came from CS1-CS4 via MCP tools.
+```
+
+### Use as a Library
+
+```python
+from exercises.agentic_due_diligence import run_due_diligence
+
+result = await run_due_diligence("JPM", assessment_type="full")
+
+# Key outputs
+result["scoring_result"]["org_air"]          # Final Org-AI-R score
+result["scoring_result"]["vr_score"]          # V^R (idiosyncratic)
+result["scoring_result"]["hr_score"]          # H^R (systematic)
+result["evidence_justifications"]             # Per-dimension RAG justifications
+result["value_creation_plan"]["initiatives"]  # Gap + 100-day plan
+result["requires_approval"]                   # HITL flag
+result["messages"]                            # Full agent audit trail
+```
+
+### Assess Multiple Companies
+
+```python
+import asyncio
+from exercises.agentic_due_diligence import run_due_diligence
+
+async def batch():
+    for ticker in ["NVDA", "JPM", "GS", "WMT"]:
+        result = await run_due_diligence(ticker, "screening")
+        score = result["scoring_result"]["org_air"]
+        print(f"{ticker}: {score:.1f}")
+
+asyncio.run(batch())
+```
+
+---
+
+## API Reference
+
+Swagger docs: `http://localhost:8000/docs`
+
+### CS5 Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/v1/search` | Hybrid evidence search (dense + BM25 + RRF) |
-| `GET` | `/api/v1/search/dimensions` | Search all 7 dimensions simultaneously |
-| `POST` | `/api/v1/justify` | RAG score justification with cited evidence |
-| `POST` | `/api/v1/rag/ic-prep` | Full IC meeting package across dimensions |
+| `POST` | `/api/v1/due-diligence` | Trigger agentic DD workflow via HTTP |
+| `GET` | `/api/v1/fund-air/{fund_id}` | Fund-AI-R portfolio score |
+| `GET` | `/metrics` | Prometheus scrape endpoint |
 
-### `POST /api/v1/justify` — Request Body
+### CS4 RAG Endpoints (called by agents via MCP)
 
-```json
-{
-  "company_id": "JPM",
-  "dimension": "ai_governance",
-  "score": 72.1,
-  "level": 3,
-  "level_name": "Developing",
-  "rubric_criteria": "Basic AI governance policies in place",
-  "rubric_keywords": ["governance", "ethics", "policy", "oversight"],
-  "top_k": 15
-}
-```
-
-### `POST /api/v1/rag/ic-prep` — Request Body
-
-```json
-{
-  "company_id": "NVDA",
-  "focus_dimensions": ["ai_governance", "talent"]  // optional
-}
-```
-
-### `POST /api/v1/rag/ic-prep` — Response Structure
-
-```json
-{
-  "company_id": "NVDA",
-  "overall_score": 63.6,
-  "recommendation": "PROCEED WITH CAUTION",
-  "executive_summary": "...",
-  "strengths": ["Ai Governance: Level 5 (Excellent) — 5 evidence items"],
-  "risks": ["High talent concentration (0.28) — key person risk"],
-  "dimensions": [
-    {
-      "key": "ai_governance",
-      "label": "AI Governance",
-      "score": 84.7,
-      "level": 5,
-      "level_name": "Excellent",
-      "summary": "...",
-      "gap": "No evidence of 'ISO 42001 certification'"
-    }
-  ]
-}
-```
-
----
-
-## Scoring Pipeline
-
-### 7 AI-Readiness Dimensions
-
-| Dimension | Default Weight | Description |
-|---|:---:|---|
-| Data Infrastructure | 0.25 | Data storage, pipelines, quality |
-| AI Governance | 0.20 | Policies, ethics, risk controls |
-| Technology Stack | 0.15 | ML tooling, MLOps, cloud platforms |
-| Talent & Skills | 0.15 | AI/ML hiring depth and skill diversity |
-| Leadership & Vision | 0.10 | Executive commitment, AI strategy |
-| Use Case Portfolio | 0.10 | Deployed AI use cases and ROI |
-| Culture & Change | 0.05 | Innovation culture and agility |
-
-### Path A + Path B Score Combination
-
-```
-Combined Score = 0.60 × Path A (quantitative) + 0.40 × Path B (qualitative)
-```
-
----
-
-## RAG & Search Pipeline (CS4)
-
-### Architecture
-
-```
-Query
-  │
-  ├──► dense_retrieve()   ChromaDB cosine similarity  (weight 0.6)
-  │    SentenceTransformer('all-MiniLM-L6-v2')
-  │
-  └──► sparse_retrieve()  BM25Okapi keyword ranking   (weight 0.4)
-              │
-              ▼
-        _rrf_fusion()
-        RRF_score(d) = Σ_r  w_r / (rrf_k + rank_r(d))
-              │
-              ▼
-        Top-k RetrievedDocument list
-```
-
-### HyDE Query Expansion
-
-Used automatically on `/justify` calls. Short rubric keywords (e.g. `"board AI oversight"`) are expanded into a hypothetical evidence passage by the LLM before embedding:
-
-```
-Original query: "board AI oversight"
-        │
-        ▼
-LLM generates hypothesis:
-"The Board established a dedicated AI Risk Committee in 2022,
- with quarterly oversight of model governance, chaired by an
- independent director with machine learning expertise."
-        │
-        ▼
-blended_query = original_query + " " + hypothesis
-        │
-        ▼
-HybridRetriever.retrieve(blended_query, ...)
-```
-
-### Justification Pipeline
-
-```
-(score, dimension)
-        │
-        ▼ Step 1 — HyDE retrieval
-retrieved_docs (top 15)
-        │
-        ▼ Step 2 — _match_to_rubric()   [Member B]
-cited_evidence (top 5, keyword-ranked)
-        │
-        ▼ Step 3 — _identify_gaps()     [Member A]
-gaps (up to 5, next-level keywords missing from evidence)
-        │
-        ▼ Step 4 — _assess_strength()   [Member A]
-evidence_strength: strong | moderate | weak
-        │
-        ▼ Step 5 — orchestrate_justification()  [Member C]
-summary (150–200 word IC memo paragraph)
-```
-
-### Nightly Evidence Indexing DAG
-
-```
-Every night at 2 AM:
-  fetch_evidence  → GET /api/v1/companies → GET /api/v1/signals/companies/{id}
-  index_evidence  → DimensionMapper + HybridRetriever.index_documents()
-```
-
-The DAG is idempotent — re-runs silently skip already-indexed signals via ChromaDB's upsert behaviour.
-
----
-
-## Evidence Collection
-
-### What Companies SAY (SEC Filings)
-
-| Filing | Sections | Purpose |
+| Method | Endpoint | Description |
 |---|---|---|
-| 10-K | Item 1, Item 1A, Item 7 | Strategy, risks, investment |
-| DEF 14A | Board Bios, Exec Compensation | Governance, leadership |
+| `POST` | `/api/v1/justify` | RAG score justification with cited evidence |
+| `POST` | `/api/v1/rag/ic-prep` | Full IC meeting package across all dimensions |
+| `GET` | `/api/v1/search` | Hybrid evidence search (ChromaDB + BM25 + RRF) |
 
-### What Companies DO (External Signals)
+### CS1–CS3 Core Endpoints (called by MCP tools)
 
-| Signal | Source | Weight |
-|---|---|:---:|
-| Technology Hiring | LinkedIn + Indeed | 30% |
-| Innovation Activity | Google Patents | 25% |
-| Digital Presence | Tech blogs + GitHub | 25% |
-| Leadership Signals | Company websites | 20% |
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/v1/companies/{id}` | Company metadata |
+| `GET` | `/api/v1/portfolios/{id}/companies` | Portfolio company list |
+| `GET` | `/api/v2/assessments/{id}` | Org-AI-R score + dimension breakdown |
+| `GET` | `/api/v1/evidence/{id}` | Collected signals |
+| `GET` | `/api/v1/gap-analysis` | Gap analysis + 100-day plan |
+
+---
+
+## Target Companies
+
+| Sector | Ticker | Company |
+|---|:---:|---|
+| Technology | NVDA | NVIDIA Corporation |
+| Financial | JPM | JPMorgan Chase |
+| Financial | GS | Goldman Sachs |
+| Healthcare | UNH | UnitedHealth Group |
+| Healthcare | HCA | HCA Healthcare |
+| Manufacturing | CAT | Caterpillar Inc. |
+| Manufacturing | DE | Deere & Company |
+| Manufacturing | GE | General Electric Co. |
+| Services | ADP | Automatic Data Processing |
+| Services | PAYX | Paychex Inc. |
+| Retail | WMT | Walmart Inc. |
+| Retail | TGT | Target Corporation |
+| Retail | DG | Dollar General Corp. |
 
 ---
 
 ## Testing
 
-### Run All Tests
-
 ```bash
-# All tests
+# Full suite
 pytest tests/ -v
 
-# CS4 RAG pipeline tests only
+# CS5 only
+pytest tests/cs5/ -v
+
+# CS4 RAG pipeline (relied on by CS5 agents)
 pytest tests/cs4/ -v
 
-# Specific test modules
-pytest tests/cs4/test_justify_api.py -v
-pytest tests/cs4/test_hyde_wiring.py -v
-pytest tests/cs4/test_gap_analysis.py -v
-
 # With coverage
-pytest tests/cs4/ --cov=app --cov-report=term-missing
+pytest tests/ --cov=app --cov-report=term-missing
 ```
 
-### CS4 Test Coverage
+### CS5 Test Coverage
+
+| File | What It Covers |
+|---|---|
+| `tests/cs5/test_history_tracker.py` | Assessment history store and retrieval |
+| `tests/cs5/test_portfolio_data_service.py` | PortfolioDataService integration with CS1–CS4 |
+
+### CS4 Test Coverage (relied on by CS5 agents)
 
 | File | Tests | What It Covers |
-|---|---|---|
+|---|:---:|---|
 | `test_justify_api.py` | 5 | API status codes, response schema, error handling |
-| `test_hyde_wiring.py` | 5 | HyDE LLM call fires, retrieval improves, fields populated |
-| `test_gap_analysis.py` | 8 | Gap detection accuracy, `_assess_strength()` thresholds |
-| `test_hybrid.py` | RRF + BM25 | Fusion scores, dense/sparse retrieval |
+| `test_hyde_wiring.py` | 5 | HyDE LLM call, retrieval improvement, field population |
+| `test_gap_analysis.py` | 8 | Gap detection, `_assess_strength()` thresholds |
+| `test_hybrid.py` | 6 | RRF + BM25 fusion, dense/sparse retrieval correctness |
 | `test_evidence_indexing_dag.py` | 6 | DAG task logic, XCom, dimension mapping |
 
 ---
 
 ## Deployment
 
-Deployed on [AWS EC2](http://3.238.229.221:8000)
+Deployed on AWS EC2.
 
-| Service | Type | Description | URL |
-|---|---|---|---|
-| pe-orgair-api | Web (Python) | FastAPI backend | http://3.238.229.221:8000 |
-| pe-orgair-ui | Web (Python) | Streamlit frontend | http://3.238.229.221:8501 |
-| pe-orgair-redis | Redis | Cache layer | - |
-| pe-orgair-airflow | Airflow | DAG orchestration | http://3.238.229.221:8080 |
+| Service | URL | Description |
+|---|---|---|
+| FastAPI + MCP bridge | http://3.238.229.221:8000 | REST API |
+| Streamlit UI | http://3.238.229.221:8501 | Portfolio dashboard |
+| Airflow | http://3.238.229.221:8080 | DAG orchestration |
+
+```bash
+# Docker
+cd docker && docker compose up -d
+
+# Airflow
+cd airflow && docker compose -f docker-compose-airflow.yml up -d
+```
 
 ---
 
 ## Known Limitations
 
-| Limitation | Description |
+| Limitation | Detail |
 |---|---|
+| MCP server deployment | `mcp/server.py` is commented out in production pending full integration; `server_test.py` is the active exercisable version |
+| HITL in exercise mode | `hitl_approval_node` auto-approves — production requires a webhook to pause/resume the LangGraph checkpoint |
+| Mem0 persistence | Uses in-memory backend in exercise mode; install `mem0ai` for durable cross-session storage |
 | Authentication | Not implemented — production requires JWT + RBAC |
-| BM25 `$and` filter | Sparse retriever does not support ChromaDB's `$and` syntax — only dense results contribute to RRF for dimension-filtered queries |
-| Streaming budget | `/justify/stream` bypasses `ModelRouter.complete()` — no token budget is checked |
-| ChromaDB volume | Airflow and FastAPI use separate ChromaDB instances unless a shared Docker volume is configured |
-| HyDE latency | Each `/justify` call makes an additional LLM round-trip for hypothesis generation (~1–2 s extra) |
-| min_confidence lock-in | CS2 evidence filtered below 0.5 confidence at index time cannot be retrieved without a full re-index |
+| ChromaDB volume isolation | Airflow and FastAPI use separate ChromaDB instances unless a shared Docker volume is mounted |
+| Leadership 403s | Some company websites (e.g. Microsoft) block scraping — falls back to hardcoded data for known companies |
+| HyDE latency | Each `/justify` call incurs an extra LLM round-trip (~1–2 s) for hypothesis generation |
 
 ---
 
@@ -649,7 +723,7 @@ Deployed on [AWS EC2](http://3.238.229.221:8000)
 
 | Tool | Usage |
 |---|---|
-| Claude (Anthropic) | Code debugging, architecture design, documentation, investment memo generation, RAG justification summaries |
+| Claude (Anthropic) | Code debugging, architecture design, documentation, IC memo generation, RAG justification, LLM-based leadership extraction |
 | GitHub Copilot | Code autocompletion during development |
 
 All code was reviewed, understood, and tested by team members before inclusion.
@@ -658,17 +732,27 @@ All code was reviewed, understood, and tested by team members before inclusion.
 
 ## Team Contributions
 
-### CS4 Task Ownership
+### CS5 Task Ownership
 
-| Topic | Siddharth Shukla | Samiksha Gupta | Prachi Pradhan |
+| Task | Prachi Pradhan | Samiksha Gupta | Siddharth Shukla |
 |---|---|---|---|
-| API Client (httpx) | CS1 client | CS3 client | CS2 client |
-| Dimension Mapping | Weights dict | Primary dimension | Source mapping |
-| LiteLLM Router | Budget tracker | Core router | Fallback logic |
-| Vector Search | BM25 sparse | RRF + HyDE | Dense embeddings |
-| Justification | Gap analysis | Evidence match (`_match_to_rubric`) | LLM orchestration |
-| IC Workflow | Strengths & risks | Streamlit UI | IC orchestrator + Analyst notes collector |
-| APIs & DevOps | Justify API | Airflow + Docker | Search API |
+| MCP Server Core | ✓ | | |
+| MCP Resources & Prompts | ✓ | | |
+| Specialist Agents | ✓ | | |
+| Prometheus Metrics | ✓ | | |
+| Bonus: IC Memo (Word) | ✓ | | |
+| Portfolio Data Service | | ✓ | |
+| Assessment History Tracking | | ✓ | |
+| Portfolio Dashboard | | ✓ | |
+| Fund-AI-R Calculator | | ✓ | |
+| Bonus: Investment Tracker | | ✓ | |
+| Evidence Display | | | ✓ |
+| LangGraph State Definitions | | | ✓ |
+| Supervisor + HITL | | | ✓ |
+| Due Diligence Workflow | | | ✓ |
+| Bonus: LP Letter Generator | | | ✓ |
+
+**Shared:** CS client interfaces · `pyproject.toml` · `docker-compose` · README · `test_mcp_integration.py`
 
 ### Contact
 
@@ -680,19 +764,20 @@ All code was reviewed, understood, and tested by team members before inclusion.
 
 ---
 
----
-
 ## Resources
 
 | Resource | Link |
 |---|---|
-| ChromaDB | https://docs.trychroma.com |
-| LiteLLM Router | https://docs.litellm.ai/docs/routing |
-| RRF Paper (Cormack et al., 2009) | https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf |
-| HyDE Paper (Gao et al., 2023) | https://arxiv.org/abs/2212.10496 |
-| rank-bm25 | https://github.com/dorianbrown/rank_bm25 |
-| SentenceTransformers all-MiniLM-L6-v2 | https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2 |
-| Apache Airflow | https://airflow.apache.org/docs |
-| FastAPI | https://fastapi.tiangolo.com |
-| Pydantic v2 | https://docs.pydantic.dev |
+| CS5 Assignment (v4) | `PE_OrgAIR_CaseStudy5_Agentic_v4.pdf` |
+| FastMCP Documentation | https://github.com/jlowin/fastmcp |
+| LangGraph Documentation | https://langchain-ai.github.io/langgraph/ |
+| Model Context Protocol | https://modelcontextprotocol.io |
+| LangGraph MemorySaver | https://langchain-ai.github.io/langgraph/reference/checkpoints/ |
+| Prometheus Python Client | https://github.com/prometheus/client_python |
 | Anthropic API | https://docs.anthropic.com |
+| QuantUniversity | https://www.quantuniversity.com |
+
+---
+
+*PE Org-AI-R Platform — Case Study 5: Agentic Portfolio Intelligence*
+*Big Data and Intelligent Analytics, Northeastern University, Spring 2026*
