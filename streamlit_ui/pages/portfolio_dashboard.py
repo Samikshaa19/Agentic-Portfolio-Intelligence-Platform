@@ -357,9 +357,10 @@ def render_agentic_panel(ticker: str) -> None:
 
     # Evidence justifications
     evidence_j = result.get("evidence_justifications")
-    if evidence_j:
+    justifications = evidence_j.get("justifications") if isinstance(evidence_j, dict) else None
+    if justifications:
         section_header("Evidence Justifications")
-        for dim, j in evidence_j.items():
+        for dim, j in justifications.items():
             if not isinstance(j, dict):
                 continue
             with st.expander(f"📄 {dim.replace('_', ' ').title()}  —  score: {j.get('score', '?')}"):
