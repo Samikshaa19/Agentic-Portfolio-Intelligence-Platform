@@ -380,15 +380,17 @@ def _parse(text: str) -> Dict[str, Any]:
     from prometheus_client.parser import text_string_to_metric_families
     out: Dict[str, Any] = {}
     for fam in text_string_to_metric_families(text):
-        out[fam.name] = {
+        entry = {
             "type": fam.type,
             "samples": [
                 {"name": s.name, "labels": dict(s.labels), "value": s.value}
                 for s in fam.samples
             ],
         }
+        out[fam.name] = entry
+        if not fam.name.endswith("_total"):
+            out[fam.name + "_total"] = entry
     return out
-
 
 def _is_counter_sample(sample_name: str, family_name: str) -> bool:
     return sample_name == family_name or sample_name == family_name + "_total"

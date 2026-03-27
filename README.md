@@ -58,7 +58,7 @@ CS5 is the capstone: it takes the scoring, evidence, and RAG infrastructure buil
 | Resource | URL |
 |---|---|
 | Application | http://100.49.44.155:8501/ |
-| API Docs (Swagger) | http://100.49.44.155:8501/docs |
+| API Docs (Swagger) | http://100.49.44.155:8000/docs |
 | Prometheus Metrics | http://100.49.44.155:8501/metrics |
 | Codelab | https://codelabs-preview.appspot.com/?file_id=1TU5lXz4vgZA1rJR_MnE4FaFJMja0reY5qTQdJUWFg2Q/edit?tab=t.0#8 |
 | Video Presentation | [Watch on SharePoint](https://northeastern-my.sharepoint.com/:v:/r/personal/shukla_sid_northeastern_edu/Documents/Recordings/Meeting%20in%20Big%20Data-20260313_153232-Meeting%20Recording.mp4?csf=1&web=1&e=BUMptU) |
