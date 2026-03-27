@@ -7,7 +7,7 @@ Streamlit page that renders the full investment performance dashboard.
 All data comes from CS1-CS4 via InvestmentTracker — no mock data.
 
 Add to streamlit_ui/home.py:
-    st.page_link("pages/investment_tracker.py", label="💰 Investment Tracker", icon="💰")
+    st.page_link("pages/investment_tracker.py", label="Investment Tracker", icon="💰")
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ from investment_tracker.investment_tracker import (
 
 st.set_page_config(
     page_title="Investment Tracker | Org-AI-R",
-    page_icon="💰",
+    page_icon="",
     layout="wide",
 )
 
@@ -453,7 +453,7 @@ def _color_delta(val):
 with st.sidebar:
     st.markdown("""
         <div class="sidebar-title">
-            <h2>💰 Investment Tracker</h2>
+            <h2>Investment Tracker</h2>
             <p>Portfolio ROI powered by CS1-CS4</p>
         </div>
     """, unsafe_allow_html=True)
@@ -498,7 +498,7 @@ elif _status == "error":
 st.markdown("""
     <div class="hero-section">
         <div class="hero-content">
-            <div class="hero-title">💰 Investment Tracker</div>
+            <div class="hero-title">Investment Tracker</div>
             <div class="hero-subtitle">Portfolio ROI powered by CS1-CS4 — AI-readiness impact on enterprise value</div>
         </div>
     </div>
@@ -507,9 +507,9 @@ st.markdown("""
 # ── Main tabs ──────────────────────────────────────────────────────────────────
 
 tab_fund, tab_detail, tab_compare = st.tabs([
-    "📊 Fund Overview",
-    "🏢 Company Detail",
-    "📈 Compare Companies",
+    "Fund Overview",
+    "Company Detail",
+    "Compare Companies",
 ])
 
 

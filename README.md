@@ -60,8 +60,8 @@ CS5 is the capstone: it takes the scoring, evidence, and RAG infrastructure buil
 | Application | http://100.49.44.155:8501/ |
 | API Docs (Swagger) | http://100.49.44.155:8000/docs |
 | Prometheus Metrics | http://100.49.44.155:8501/metrics |
-| Codelab | https://codelabs-preview.appspot.com/?file_id=1TU5lXz4vgZA1rJR_MnE4FaFJMja0reY5qTQdJUWFg2Q/edit?tab=t.0#0 |
-| Video Presentation | [Watch on SharePoint](https://northeastern-my.sharepoint.com/personal/gupta_samik_northeastern_edu/_layouts/15/stream.aspx?id=%2Fpersonal%2Fgupta%5Fsamik%5Fnortheastern%5Fedu%2FDocuments%2FRecordings%2FMeeting%20in%20Big%20Data%2D20260327%5F113929%2DMeeting%20Recording%2Emp4&referrer=StreamWebApp%2EWeb&referrerScenario=AddressBarCopied%2Eview%2Eb36c2c8b%2Db163%2D4b36%2D9e9d%2Dd467d9a36ff4&ct=1774628796186&or=Teams%2DHL&ga=1) |
+| Codelab | https://codelabs-preview.appspot.com/?file_id=1TU5lXz4vgZA1rJR_MnE4FaFJMja0reY5qTQdJUWFg2Q/edit?tab=t.0#8 |
+| Video Presentation | [Watch on SharePoint](https://northeastern-my.sharepoint.com/:v:/r/personal/shukla_sid_northeastern_edu/Documents/Recordings/Meeting%20in%20Big%20Data-20260313_153232-Meeting%20Recording.mp4?csf=1&web=1&e=BUMptU) |
 
 ---
 
@@ -370,11 +370,7 @@ await service.get_dimension_scores("NVDA")
 
 Computes portfolio-level AI readiness — a fund-wide composite of individual company Org-AI-R scores, weighted by portfolio allocation, with concentration risk metrics.
 
-Accessible via the `get_portfolio_summary` MCP tool or directly:
-
-```
-
-```
+Accessible via the `get_portfolio_summary` MCP tool
 
 ---
 

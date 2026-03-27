@@ -628,6 +628,94 @@ with st.sidebar:
     except:
         st.info("No company data available")
 
+# ── HITL Approval Banner ──────────────────────────────────────────────────────
+
+def _hitl_redis():
+    """Return a Redis client using REDIS_URL env var."""
+    import json as _json
+    import os
+    import redis as _redis
+    return _redis.from_url(
+        os.environ.get("REDIS_URL", "redis://redis:6379"),
+        decode_responses=True,
+        socket_connect_timeout=2,
+        socket_timeout=2,
+    ), _json
+
+
+def _render_hitl_banner() -> None:
+    """
+    Scan Redis for pending HITL approvals and render an approval banner.
+    Writes the human decision back to Redis so the workflow can resume.
+    Auto-refreshes every 5 s while at least one approval is pending.
+    """
+    import time
+    try:
+        r, _json = _hitl_redis()
+        pending_keys = list(r.scan_iter(match="hitl:pending:*"))
+    except Exception:
+        return  # Redis unreachable — skip silently
+
+    if not pending_keys:
+        return
+
+    for key in pending_keys:
+        raw = r.get(key)
+        if not raw:
+            continue
+        data       = _json.loads(raw)
+        company_id = data.get("company_id", key.split(":")[-1])
+        reason     = data.get("reason", "Score outside normal range")
+        ts         = data.get("timestamp", "")[:19].replace("T", " ")
+
+        st.markdown(f"""
+            <div style="
+                background: linear-gradient(135deg,
+                    rgba(234,179,8,0.12) 0%, rgba(239,68,68,0.12) 100%);
+                border: 1.5px solid rgba(234,179,8,0.45);
+                border-radius: 16px; padding: 1.25rem 1.5rem; margin-bottom: 1rem;">
+                <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.6rem;">
+                    <span style="font-size:1.4rem;">⚠️</span>
+                    <span style="color:#eab308; font-size:1.05rem; font-weight:800;
+                                 letter-spacing:-0.3px;">
+                        HITL Approval Required — {company_id}
+                    </span>
+                    <span style="color:#64748b; font-size:0.78rem; margin-left:auto;">{ts} UTC</span>
+                </div>
+                <p style="color:#cbd5e1; margin:0; font-size:0.88rem; line-height:1.6;">
+                    <strong style="color:#f1f5f9;">Reason:</strong> {reason}
+                </p>
+            </div>
+        """, unsafe_allow_html=True)
+
+        col_approve, col_reject, _ = st.columns([1, 1, 5])
+        with col_approve:
+            if st.button("✅ Approve", key=f"hitl_approve_{company_id}",
+                         type="primary", use_container_width=True):
+                r.setex(f"hitl:decision:{company_id}", 360, _json.dumps({
+                    "decision":   "approved",
+                    "decided_by": "human_ui",
+                    "decided_at": datetime.now().isoformat(),
+                }))
+                r.delete(key)
+                st.rerun()
+        with col_reject:
+            if st.button("❌ Reject", key=f"hitl_reject_{company_id}",
+                         use_container_width=True):
+                r.setex(f"hitl:decision:{company_id}", 360, _json.dumps({
+                    "decision":   "rejected",
+                    "decided_by": "human_ui",
+                    "decided_at": datetime.now().isoformat(),
+                }))
+                r.delete(key)
+                st.rerun()
+
+    # Auto-refresh every 5 s while approvals are pending so the banner
+    # appears as soon as a new HITL is triggered without a manual reload.
+    time.sleep(5)
+    st.rerun()
+
+
 # Hero Section
 st.markdown("""
     <div class="hero-section">

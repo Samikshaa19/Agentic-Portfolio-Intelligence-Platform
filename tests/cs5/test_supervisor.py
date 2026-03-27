@@ -335,12 +335,20 @@ class TestFullGraphRun:
                 "messages": [_msg("scorer", "Score 92.1 HITL required")],
             }
 
-        g = self._build_graph(scorer_fn=scorer_with_hitl)
-        result = await g.ainvoke(
-            build_initial_state("NVDA", "full"),
-            {"configurable": {"thread_id": "test-hitl-1"}}
-        )
+        mock_r = MagicMock()
+        mock_r.get.return_value = None   # no human decision → timeout auto-approve
+        mock_r.setex.return_value = True
+        mock_r.delete.return_value = 1
+
+        with patch("redis.from_url", return_value=mock_r), \
+             patch("asyncio.sleep", new=AsyncMock(return_value=None)):
+            g = self._build_graph(scorer_fn=scorer_with_hitl)
+            result = await g.ainvoke(
+                build_initial_state("NVDA", "full"),
+                {"configurable": {"thread_id": "test-hitl-1"}}
+            )
+
         assert result["requires_approval"] is True
         assert result["approval_status"] == "approved"
-        assert result["approved_by"] == "exercise_auto_approve"
+        assert result["approved_by"] == "timeout_auto_approve"
         assert result["completed_at"] is not None

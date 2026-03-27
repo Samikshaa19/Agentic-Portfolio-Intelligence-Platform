@@ -7,3 +7,392 @@ Retrying in 1s [Retry 1/5].
 INFO:     Started server process [54376]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:58170 - "GET /api/v1/health HTTP/1.1" 503 Service Unavailable
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+INFO:     127.0.0.1:58172 - "GET /api/v1/companies?page=1&page_size=1 HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:57298 - "GET /docs HTTP/1.1" 200 OK
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+INFO:     127.0.0.1:59631 - "GET /api/v1/companies?page=1&page_size=100 HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:57298 - "GET /openapi.json HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62430 - "GET /api/v1/signals/companies/e547fc53-a9f5-4319-8e3f-e73fd7364abb/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:62437 - "GET /api/v1/signals/companies/59068817-621e-4edd-99c3-c79b2f4ac3b7/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:62444 - "GET /api/v1/signals/companies/cc9e0401-3f70-4eaa-bf4f-42786881c777/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:62451 - "GET /api/v1/signals/companies/b639dc1f-eb62-424e-b850-7abf05b093d8/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:62458 - "GET /api/v1/signals/companies/9a2026f8-ef68-4624-a940-2e86636036ba/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:56553 - "GET /api/v1/signals/companies/c1a3b2f4-1111-4a8c-9c01-000000000001/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:60658 - "GET /api/v1/signals/companies/33dbe935-9bb2-47b3-b6f0-6ceb073ad4cc/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:60665 - "GET /api/v1/signals/companies/17440b87-8e3e-4867-acc7-4dfbbab35f21/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:60673 - "GET /api/v1/signals/companies/7855e0e7-e2ac-44be-90c1-4dfc1861cbbd/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:55701 - "GET /api/v1/signals/companies/1d037fc0-78e1-4b5e-b307-9b206c3bcdaa/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:55708 - "GET /api/v1/signals/companies/2b543265-61cb-4972-a7ec-82f33213d389/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:55715 - "GET /api/v1/signals/companies/31715ac6-8556-4f84-89f5-1de9b847ff19/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:60667 - "GET /api/v1/signals/companies/0c5c7684-48a4-4e3c-8e24-98c96a18f2f0/summary HTTP/1.1" 200 OK
+2026-03-27 14:57:08 [info     ] due_diligence_request_received assessment_type=screening company_id=NVDA
+2026-03-27 14:57:14 [warning  ] mem0_not_installed             fallback='Memory features disabled — workflow still functional' hint='Run: pip install mem0ai'
+2026-03-27 14:57:14 [info     ] due_diligence_workflow_starting assessment_type=screening company_id=NVDA
+2026-03-27 14:57:14 [info     ] workflow_starting              action=calling_record_workflow_started assessment_type=screening company_id=NVDA
+2026-03-27 14:57:14 [info     ] workflow_metric_started_recorded assessment_type=screening
+2026-03-27 14:57:14 [info     ] mem0_no_prior_context          company_id=NVDA
+2026-03-27 14:57:14 [info     ] supervisor_routing             next=sec_analyst
+2026-03-27 14:57:14 [info     ] sec_agent_started              ticker=NVDA
+2026-03-27 14:57:14 [info     ] portfolio_data_service_creating_singleton api_url=http://localhost:8000 chroma_dir=./chroma_data
+'(ReadTimeoutError("HTTPSConnectionPool(host='huggingface.co', port=443): Read timed out. (read timeout=10)"), '(Request ID: 1c70f5c8-760c-4123-8b6b-816a48bbdee5)')' thrown while requesting HEAD https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/config.json
+WARNING:huggingface_hub.utils._http:'(ReadTimeoutError("HTTPSConnectionPool(host='huggingface.co', port=443): Read timed out. (read timeout=10)"), '(Request ID: 1c70f5c8-760c-4123-8b6b-816a48bbdee5)')' thrown while requesting HEAD https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/config.json
+Retrying in 1s [Retry 1/5].
+WARNING:huggingface_hub.utils._http:Retrying in 1s [Retry 1/5].
+2026-03-27 14:57:28 [info     ] portfolio_data_service_initialized api_url=http://localhost:8000 chroma_dir=./chroma_data
+2026-03-27 14:57:28 [info     ] portfolio_data_service_singleton_ready
+2026-03-27 14:57:28 [info     ] get_evidence_started           dimension=all limit=10 ticker=NVDA
+2026-03-27 14:57:33 [warning  ] cs2_duplicates_removed         company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 original=16 removed=6 unique=10
+2026-03-27 14:57:33 [info     ] cs2_evidence_fetched           company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 source_types=['digital_presence', 'board_proxy_def14a', 'sec_10k_item_1a', 'leadership_signals', 'sec_10k_item_7', 'patent_uspto', 'glassdoor_review', 'sec_10k_item_1', 'job_posting'] total=10
+2026-03-27 14:57:33 [info     ] cs2_evidence_fetched           raw_count=10 ticker=NVDA
+2026-03-27 14:57:33 [info     ] get_evidence_complete          returned=10 ticker=NVDA
+2026-03-27 14:57:33 [info     ] get_evidence_started           dimension=all limit=10 ticker=NVDA
+2026-03-27 14:57:36 [warning  ] cs2_duplicates_removed         company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 original=16 removed=6 unique=10
+2026-03-27 14:57:36 [info     ] cs2_evidence_fetched           company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 source_types=['digital_presence', 'board_proxy_def14a', 'sec_10k_item_1a', 'leadership_signals', 'sec_10k_item_7', 'patent_uspto', 'glassdoor_review', 'sec_10k_item_1', 'job_posting'] total=10
+2026-03-27 14:57:36 [info     ] cs2_evidence_fetched           raw_count=10 ticker=NVDA
+2026-03-27 14:57:36 [info     ] get_evidence_complete          returned=10 ticker=NVDA
+2026-03-27 14:57:36 [info     ] get_evidence_started           dimension=all limit=10 ticker=NVDA
+2026-03-27 14:57:39 [warning  ] cs2_duplicates_removed         company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 original=16 removed=6 unique=10
+2026-03-27 14:57:39 [info     ] cs2_evidence_fetched           company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 source_types=['digital_presence', 'board_proxy_def14a', 'sec_10k_item_1a', 'leadership_signals', 'sec_10k_item_7', 'patent_uspto', 'glassdoor_review', 'sec_10k_item_1', 'job_posting'] total=10
+2026-03-27 14:57:39 [info     ] cs2_evidence_fetched           raw_count=10 ticker=NVDA
+2026-03-27 14:57:39 [info     ] get_evidence_complete          returned=10 ticker=NVDA
+2026-03-27 14:57:39 [info     ] sec_agent_complete             findings=9 ticker=NVDA
+2026-03-27 14:57:39 [info     ] supervisor_routing             next=scorer
+2026-03-27 14:57:39 [info     ] scoring_agent_started          ticker=NVDA
+2026-03-27 14:57:39 [info     ] get_assessment_started         ticker=NVDA
+2026-03-27 14:57:40 [info     ] cs3_get_assessment             company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777
+2026-03-27 14:57:53 [info     ] get_assessment_complete        dim_count=7 hr=86.8712 org_air=63.5571909968471 ticker=NVDA vr=55.04910826304375
+2026-03-27 14:57:53 [info     ] get_assessment_started         ticker=NVDA
+2026-03-27 14:57:53 [info     ] cs3_get_assessment             company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777
+2026-03-27 14:58:06 [info     ] get_assessment_complete        dim_count=7 hr=86.8712 org_air=63.5571909968471 ticker=NVDA vr=55.04910826304375
+2026-03-27 14:58:06 [info     ] scoring_agent_complete         org_air=63.56 ticker=NVDA
+2026-03-27 14:58:06 [info     ] supervisor_routing             next=evidence_agent
+2026-03-27 14:58:06 [info     ] evidence_agent_started         ticker=NVDA
+2026-03-27 14:58:06 [info     ] get_evidence_started           dimension=all limit=20 ticker=NVDA
+2026-03-27 14:58:09 [warning  ] cs2_duplicates_removed         company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 original=16 removed=6 unique=10
+2026-03-27 14:58:09 [info     ] cs2_evidence_fetched           company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 source_types=['digital_presence', 'board_proxy_def14a', 'sec_10k_item_1a', 'leadership_signals', 'sec_10k_item_7', 'patent_uspto', 'glassdoor_review', 'sec_10k_item_1', 'job_posting'] total=10
+2026-03-27 14:58:09 [info     ] cs2_evidence_fetched           raw_count=10 ticker=NVDA
+2026-03-27 14:58:09 [info     ] get_evidence_complete          returned=10 ticker=NVDA
+2026-03-27 14:58:10 [info     ] cs3_get_assessment             company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777
+2026-03-27 14:58:21 [info     ] cs3_get_rubric                 criteria_returned=5 dimension=data_infrastructure
+2026-03-27 14:58:21 [info     ] justification_evidence_retrieved company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=data_infrastructure docs_retrieved=0
+2026-03-27 14:58:21 [info     ] cs3_get_rubric                 criteria_returned=1 dimension=data_infrastructure
+2026-03-27 14:58:21 [info     ] gaps_identified                company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 count=5 dimension=data_infrastructure
+2026-03-27 14:58:21 [info     ] llm_orchestration_start        company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=data_infrastructure evidence_count=0 gaps_count=5 score=55.92
+2026-03-27 14:58:25 [info     ] llm_success                    budget_spent=0.00594 cost=0.00594 model=gpt-3.5-turbo task=justification_generation tokens=495
+2026-03-27 14:58:25 [info     ] llm_orchestration_complete     company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=data_infrastructure output_length=989
+2026-03-27 14:58:25 [info     ] justification_complete         company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=data_infrastructure evidence_count=0 gaps_count=5 score=55.92 summary_length=989
+2026-03-27 14:58:25 [info     ] cs3_get_assessment             company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777
+2026-03-27 14:58:39 [info     ] cs3_get_rubric                 criteria_returned=5 dimension=ai_governance
+2026-03-27 14:58:39 [info     ] justification_evidence_retrieved company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=ai_governance docs_retrieved=2
+2026-03-27 14:58:39 [info     ] llm_orchestration_start        company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=ai_governance evidence_count=1 gaps_count=0 score=84.72
+2026-03-27 14:58:44 [info     ] llm_success                    budget_spent=0.012204 cost=0.006264 model=gpt-3.5-turbo task=justification_generation tokens=522
+2026-03-27 14:58:44 [info     ] llm_orchestration_complete     company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=ai_governance output_length=1029
+2026-03-27 14:58:44 [info     ] justification_complete         company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=ai_governance evidence_count=1 gaps_count=0 score=84.72 summary_length=1029
+2026-03-27 14:58:44 [info     ] cs3_get_assessment             company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777
+2026-03-27 14:59:02 [info     ] cs3_get_rubric                 criteria_returned=5 dimension=technology_stack
+2026-03-27 14:59:02 [info     ] justification_evidence_retrieved company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=technology_stack docs_retrieved=4
+2026-03-27 14:59:02 [info     ] cs3_get_rubric                 criteria_returned=1 dimension=technology_stack
+2026-03-27 14:59:02 [info     ] gaps_identified                company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 count=5 dimension=technology_stack
+2026-03-27 14:59:02 [info     ] llm_orchestration_start        company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=technology_stack evidence_count=1 gaps_count=5 score=48.76
+2026-03-27 14:59:06 [info     ] llm_success                    budget_spent=0.019536 cost=0.007332 model=gpt-3.5-turbo task=justification_generation tokens=611
+2026-03-27 14:59:06 [info     ] llm_orchestration_complete     company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=technology_stack output_length=1135
+2026-03-27 14:59:06 [info     ] justification_complete         company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=technology_stack evidence_count=1 gaps_count=5 score=48.76 summary_length=1135
+2026-03-27 14:59:07 [info     ] cs3_get_assessment             company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777
+2026-03-27 14:59:19 [info     ] cs3_get_rubric                 criteria_returned=5 dimension=talent
+2026-03-27 14:59:19 [info     ] justification_evidence_retrieved company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=talent docs_retrieved=1
+2026-03-27 14:59:19 [info     ] cs3_get_rubric                 criteria_returned=1 dimension=talent
+2026-03-27 14:59:19 [info     ] gaps_identified                company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 count=5 dimension=talent
+2026-03-27 14:59:19 [info     ] llm_orchestration_start        company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=talent evidence_count=0 gaps_count=5 score=53.22
+2026-03-27 14:59:22 [info     ] llm_success                    budget_spent=0.025296 cost=0.00576 model=gpt-3.5-turbo task=justification_generation tokens=480
+2026-03-27 14:59:22 [info     ] llm_orchestration_complete     company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=talent output_length=867
+2026-03-27 14:59:22 [info     ] justification_complete         company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=talent evidence_count=0 gaps_count=5 score=53.22 summary_length=867
+2026-03-27 14:59:23 [info     ] cs3_get_assessment             company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777
+2026-03-27 14:59:34 [info     ] cs3_get_rubric                 criteria_returned=5 dimension=leadership
+2026-03-27 14:59:34 [info     ] justification_evidence_retrieved company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=leadership docs_retrieved=13
+2026-03-27 14:59:34 [info     ] cs3_get_rubric                 criteria_returned=1 dimension=leadership
+2026-03-27 14:59:34 [info     ] gaps_identified                company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 count=5 dimension=leadership
+2026-03-27 14:59:34 [info     ] llm_orchestration_start        company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=leadership evidence_count=5 gaps_count=5 score=60.76
+2026-03-27 14:59:37 [info     ] llm_success                    budget_spent=0.036576 cost=0.01128 model=gpt-3.5-turbo task=justification_generation tokens=940
+2026-03-27 14:59:37 [info     ] llm_orchestration_complete     company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=leadership output_length=858
+2026-03-27 14:59:37 [info     ] justification_complete         company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=leadership evidence_count=5 gaps_count=5 score=60.76 summary_length=858
+2026-03-27 14:59:37 [info     ] cs3_get_assessment             company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777
+2026-03-27 14:59:48 [info     ] cs3_get_rubric                 criteria_returned=5 dimension=use_case_portfolio
+2026-03-27 14:59:48 [info     ] justification_evidence_retrieved company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=use_case_portfolio docs_retrieved=3
+2026-03-27 14:59:48 [info     ] cs3_get_rubric                 criteria_returned=1 dimension=use_case_portfolio
+2026-03-27 14:59:48 [info     ] gaps_identified                company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 count=5 dimension=use_case_portfolio
+2026-03-27 14:59:48 [info     ] llm_orchestration_start        company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=use_case_portfolio evidence_count=2 gaps_count=5 score=48.52
+2026-03-27 14:59:52 [info     ] llm_success                    budget_spent=0.044628 cost=0.008052 model=gpt-3.5-turbo task=justification_generation tokens=671
+2026-03-27 14:59:52 [info     ] llm_orchestration_complete     company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=use_case_portfolio output_length=1079
+2026-03-27 14:59:52 [info     ] justification_complete         company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=use_case_portfolio evidence_count=2 gaps_count=5 score=48.52 summary_length=1079
+2026-03-27 14:59:53 [info     ] cs3_get_assessment             company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777
+2026-03-27 15:00:05 [info     ] cs3_get_rubric                 criteria_returned=5 dimension=culture
+2026-03-27 15:00:05 [info     ] justification_evidence_retrieved company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=culture docs_retrieved=2
+2026-03-27 15:00:05 [info     ] cs3_get_rubric                 criteria_returned=1 dimension=culture
+2026-03-27 15:00:05 [info     ] gaps_identified                company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 count=5 dimension=culture
+2026-03-27 15:00:05 [info     ] llm_orchestration_start        company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=culture evidence_count=1 gaps_count=5 score=52.14
+2026-03-27 15:00:07 [info     ] llm_success                    budget_spent=0.051228 cost=0.0066 model=gpt-3.5-turbo task=justification_generation tokens=550
+2026-03-27 15:00:07 [info     ] llm_orchestration_complete     company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=culture output_length=870
+2026-03-27 15:00:07 [info     ] justification_complete         company_id=cc9e0401-3f70-4eaa-bf4f-42786881c777 dimension=culture evidence_count=1 gaps_count=5 score=52.14 summary_length=870
+2026-03-27 15:00:07 [info     ] evidence_agent_complete        successful=7 ticker=NVDA
+2026-03-27 15:00:07 [info     ] supervisor_routing             company_id=NVDA next=complete
+2026-03-27 15:00:07 [info     ] workflow_complete              company_id=NVDA
+2026-03-27 15:00:07 [info     ] workflow_completed             action=calling_record_workflow_complete assessment_type=screening company_id=NVDA
+2026-03-27 15:00:07 [info     ] workflow_metric_complete_recorded assessment_type=screening
+2026-03-27 15:00:07 [info     ] due_diligence_workflow_complete approval_status=None assessment_type=screening company_id=NVDA message_count=4 org_air=63.56 requires_approval=False
+DEBUG: About to call record_workflow_started for screening
+DEBUG: record_workflow_started completed for screening
+INFO:     127.0.0.1:62429 - "POST /api/v1/due-diligence HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60667 - "GET /metrics HTTP/1.1" 200 OK
+WARNING:  WatchFiles detected changes in 'streamlit_ui\pages\observability.py'. Reloading...
+ SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:56730 - "GET /api/v1/health HTTP/1.1" 503 Service Unavailable
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+INFO:     127.0.0.1:59060 - "GET /api/v1/companies?page=1&page_size=1 HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+INFO:     127.0.0.1:53423 - "GET /api/v1/companies?page=1&page_size=100 HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:53430 - "GET /api/v1/signals/companies/e547fc53-a9f5-4319-8e3f-e73fd7364abb/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:53437 - "GET /api/v1/signals/companies/59068817-621e-4edd-99c3-c79b2f4ac3b7/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:53444 - "GET /api/v1/signals/companies/cc9e0401-3f70-4eaa-bf4f-42786881c777/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:49751 - "GET /api/v1/signals/companies/b639dc1f-eb62-424e-b850-7abf05b093d8/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:49758 - "GET /api/v1/signals/companies/9a2026f8-ef68-4624-a940-2e86636036ba/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:49765 - "GET /api/v1/signals/companies/c1a3b2f4-1111-4a8c-9c01-000000000001/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:49772 - "GET /api/v1/signals/companies/33dbe935-9bb2-47b3-b6f0-6ceb073ad4cc/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:49779 - "GET /api/v1/signals/companies/17440b87-8e3e-4867-acc7-4dfbbab35f21/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:63658 - "GET /api/v1/signals/companies/7855e0e7-e2ac-44be-90c1-4dfc1861cbbd/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:63665 - "GET /api/v1/signals/companies/1d037fc0-78e1-4b5e-b307-9b206c3bcdaa/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:63672 - "GET /api/v1/signals/companies/2b543265-61cb-4972-a7ec-82f33213d389/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:63679 - "GET /api/v1/signals/companies/31715ac6-8556-4f84-89f5-1de9b847ff19/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:63686 - "GET /api/v1/signals/companies/0c5c7684-48a4-4e3c-8e24-98c96a18f2f0/summary HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+
+PYDANTIC VALIDATOR - leadership_url
+  Input value: 'None'
+  Input type: <class 'NoneType'>
+  -> Returning None (empty or None)
+INFO:     127.0.0.1:63693 - "GET /api/v1/companies?page=1&page_size=10 HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:63700 - "GET /api/v1/signals/companies/59068817-621e-4edd-99c3-c79b2f4ac3b7?page=1&page_size=1 HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:52900 - "GET /api/v1/signals/companies/e547fc53-a9f5-4319-8e3f-e73fd7364abb?page=1&page_size=1 HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:52907 - "GET /api/v1/signals/companies/cc9e0401-3f70-4eaa-bf4f-42786881c777?page=1&page_size=1 HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:52914 - "GET /api/v1/signals/companies/b639dc1f-eb62-424e-b850-7abf05b093d8?page=1&page_size=1 HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:52922 - "GET /api/v1/signals/companies/9a2026f8-ef68-4624-a940-2e86636036ba?page=1&page_size=1 HTTP/1.1" 200 OK
+SNOWFLAKE SETTINGS: PE_ORGAIR PUBLIC None
+INFO:     127.0.0.1:52929 - "GET /api/v1/health HTTP/1.1" 503 Service Unavailable
