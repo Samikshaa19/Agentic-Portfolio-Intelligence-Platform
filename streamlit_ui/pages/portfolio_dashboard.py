@@ -307,7 +307,7 @@ def render_agentic_panel(ticker: str) -> None:
 # ── View selector ─────────────────────────────────────────────────────────────
 
 st.markdown("**Select View:**")
-views = ["📊 Portfolio Overview", "🏢 Company Detail", "📈 Historical Trends"]
+views = ["Portfolio Overview", "Company Detail", "Historical Trends"]
 selected_view = st.radio("view", views, horizontal=True, label_visibility="collapsed")
 st.divider()
 
@@ -315,7 +315,7 @@ st.divider()
 
 st.sidebar.subheader("Quick Company Selector")
 ticker = st.sidebar.selectbox("Select Company", KNOWN_TICKERS, key="ticker_select")
-load_clicked = st.sidebar.button("🔍 Load Company", use_container_width=True)
+load_clicked = st.sidebar.button("Load Company", use_container_width=True)
 
 # PERFORMANCE FIX: Remove global cache clear, use selective invalidation
 if load_clicked:
@@ -329,7 +329,7 @@ elif "active_ticker" not in st.session_state:
 
 st.sidebar.divider()
 st.sidebar.caption(f"**Currently loaded:** {st.session_state.get('active_ticker', 'None')}")
-st.sidebar.caption("💡 Use Company Detail view to load individual company data")
+st.sidebar.caption("Use Company Detail view to load individual company data")
 
 # PERFORMANCE: Show service status
 if "portfolio_data_service" in st.session_state:
@@ -339,8 +339,8 @@ else:
 
 # ── View 1: Portfolio Overview ────────────────────────────────────────────────
 
-if selected_view == "📊 Portfolio Overview":
-    section_header("📊 Portfolio Overview")
+if selected_view == "Portfolio Overview":
+    section_header("Portfolio Overview")
     st.info("Loads all companies — use **Company Detail** for a fast single-company view.")
 
     companies = load_portfolio_from_db()
@@ -383,9 +383,9 @@ if selected_view == "📊 Portfolio Overview":
 
 # ── View 2: Company Detail ────────────────────────────────────────────────────
 
-elif selected_view == "🏢 Company Detail":
-    section_header("🏢 Company Detail")
-    st.info("💡 Select a company and click Load Data.")
+elif selected_view == "Company Detail":
+    section_header("Company Detail")
+    st.info("Select a company and click Load Data.")
 
     col1, col2 = st.columns([3, 1])
     with col1:
@@ -398,7 +398,7 @@ elif selected_view == "🏢 Company Detail":
         st.write("")
         st.write("")
         # PERFORMANCE FIX: No global cache clear, just update session state
-        if st.button("🔍 Load Data", type="primary", use_container_width=True):
+        if st.button("Load Data", type="primary", use_container_width=True):
             st.session_state["active_ticker"] = selected_ticker
             st.session_state["company_loaded"] = True
             st.session_state["cache_version"] = st.session_state.get("cache_version", 0) + 1
@@ -409,10 +409,10 @@ elif selected_view == "🏢 Company Detail":
 
     # Only load if user has explicitly clicked Load Data
     if "company_loaded" not in st.session_state:
-        st.info("👆 Select a company above and click **🔍 Load Data** to begin.")
+        st.info("👆 Select a company above and click **Load Data** to begin.")
         st.stop()
 
-    st.subheader(f"📊 {ticker}")
+    st.subheader(f" {ticker}")
 
     # PERFORMANCE: Show loading indicator with better UX
     with st.spinner(f"Loading {ticker}..."):
@@ -481,28 +481,65 @@ elif selected_view == "🏢 Company Detail":
 
     # Evidence summary (gated behind expander — avoids auto-calling RAG pipeline)
     # PERFORMANCE: Still gated, but uses cached service
-    with st.expander("📊 Evidence Summary (click to load)"):
-        if not co.dimension_scores:
-            st.info("No dimensions available.")
-        else:
-            svc = get_data_service()
-            with st.spinner("Loading evidence justifications..."):
+    # with st.expander("📊 Evidence Summary (click to load)"):
+    #     if not co.dimension_scores:
+    #         st.info("No dimensions available.")
+    #     else:
+    #         svc = get_data_service()
+    #         with st.spinner("Loading evidence justifications..."):
+    #             justifications = {}
+    #             for dim_name in co.dimension_scores.keys():
+    #                 just = run_async(svc.get_justification(ticker, dimension=dim_name))
+    #                 if just:
+    #                     justifications[dim_name] = just
+    #         render_evidence_summary_table(justifications)
+
+    # st.divider()
+
+    # ── Evidence Summary (Lazy Load) ──────────────────────────────────────────────
+
+    with st.expander("Evidence Summary (click to load)", expanded=False):
+        
+        # Only run justifications when user actually opens the expander
+        if st.button("Load Evidence Summary", key=f"load_evidence_{ticker}"):
+            st.session_state[f"evidence_loaded_{ticker}"] = True
+
+        if st.session_state.get(f"evidence_loaded_{ticker}", False):
+            
+            with st.spinner("🔍 Retrieving evidence from CS4 RAG pipeline..."):
+                
+                svc = get_data_service()
                 justifications = {}
-                for dim_name in co.dimension_scores.keys():
-                    just = run_async(svc.get_justification(ticker, dimension=dim_name))
-                    if just:
-                        justifications[dim_name] = just
-            render_evidence_summary_table(justifications)
+                
+                # Load justification per dimension — only when user requests it
+                for dim in [
+                    "data_infrastructure", "ai_governance", "technology_stack",
+                    "talent", "leadership", "use_case_portfolio", "culture"
+                ]:
+                    try:
+                        j = run_async(svc.get_justification(ticker, dim))
+                        if j is not None:
+                            justifications[dim] = j
+                    except Exception as e:
+                        st.warning(f"Could not load justification for {dim}: {e}")
+
+            if justifications:
+                render_evidence_summary_table(justifications)
+            else:
+                st.info("No justification data available. Ensure ChromaDB is indexed.")
+        
+        else:
+            st.caption("Click 'Load Evidence Summary' to fetch CS4 RAG justifications.")
 
     st.divider()
 
     # ── Tasks 7 & 8 — Download buttons (always visible) ──────────────────────
     # Use run_async() (background-thread loop) instead of asyncio.run() to
     # avoid "Event loop already running" errors inside the Streamlit session.
-    section_header("📥 Download Reports")
+    section_header("Download Reports")
     dl1, dl2 = st.columns(2)
     with dl1:
-        if st.button(f"📄 Generate IC Memo ({ticker})", use_container_width=True):
+        if st.button(f"Generate IC Memo ({ticker})", use_container_width=True):
             with st.spinner(f"Generating IC memo for {ticker}..."):
                 try:
                     docx_path = run_async(generate_ic_memo_docx(ticker))
@@ -543,8 +580,8 @@ elif selected_view == "🏢 Company Detail":
 
 # ── View 3: Historical Trends ─────────────────────────────────────────────────
 
-elif selected_view == "📈 Historical Trends":
-    section_header("📈 Historical Trends")
+elif selected_view == "Historical Trends":
+    section_header("Historical Trends")
  
     col1, col2 = st.columns([3, 1])
     with col1:
@@ -558,7 +595,7 @@ elif selected_view == "📈 Historical Trends":
     with col2:
         st.write("")
         st.write("")
-        if st.button("📊 Load History", type="primary", use_container_width=True):
+        if st.button("Load History", type="primary", use_container_width=True):
             st.session_state["active_ticker"] = selected_hist_ticker
             st.session_state["history_loaded"] = True
             st.session_state["cache_version"] = st.session_state.get("cache_version", 0) + 1
