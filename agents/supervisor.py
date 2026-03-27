@@ -186,21 +186,66 @@ async def hitl_approval_node(state: DueDiligenceState) -> Dict[str, Any]:
     """
     Human-in-the-loop approval gate.
 
-    Exercise behaviour: logs a warning and auto-approves immediately.
-    Production behaviour: send notification, pause, resume on webhook.
+    Writes a pending key to Redis, then polls every 5 s (max 5 min) for a
+    human decision written by the Streamlit UI.  Falls back to auto-approve
+    on timeout so the workflow always completes.
+
+    Redis keys:
+        hitl:pending:{company_id}  — JSON payload visible to Streamlit UI
+        hitl:decision:{company_id} — written by Streamlit Approve/Reject button
     """
-    logger.warning(
-        "hitl_approval_required",
-        company_id=state["company_id"],
-        reason=state.get("approval_reason"),
-    )
+    import asyncio
+    import json
+    import os
+
+    import redis as _redis
+
+    company_id = state["company_id"]
+    reason     = state.get("approval_reason", "Score outside normal range")
+
+    redis_url   = os.environ.get("REDIS_URL", "redis://redis:6379")
+    r           = _redis.from_url(redis_url, decode_responses=True,
+                                  socket_connect_timeout=3, socket_timeout=3)
+
+    pending_key  = f"hitl:pending:{company_id}"
+    decision_key = f"hitl:decision:{company_id}"
+
+    # Publish the pending request (TTL = 6 min — outlives the 5-min poll window)
+    r.setex(pending_key, 360, json.dumps({
+        "company_id": company_id,
+        "reason":     reason,
+        "timestamp":  datetime.now(timezone.utc).isoformat(),
+    }))
+    r.delete(decision_key)   # clear any stale decision from a prior run
+
+    logger.warning("hitl_waiting_for_human", company_id=company_id, reason=reason)
+
+    # Poll every 5 s, maximum 60 iterations = 5 minutes
+    decision   = "approved"
+    decided_by = "timeout_auto_approve"
+
+    for _ in range(60):
+        await asyncio.sleep(5)
+        raw = r.get(decision_key)
+        if raw:
+            data       = json.loads(raw)
+            decision   = data.get("decision", "approved")
+            decided_by = data.get("decided_by", "human_ui")
+            r.delete(decision_key)
+            r.delete(pending_key)
+            logger.info("hitl_decision_received",
+                        company_id=company_id, decision=decision)
+            break
+    else:
+        r.delete(pending_key)
+        logger.warning("hitl_timeout_auto_approved", company_id=company_id)
 
     return {
-        "approval_status": "approved",
-        "approved_by":     "exercise_auto_approve",
+        "approval_status": decision,
+        "approved_by":     decided_by,
         "messages": [{
             "role":       "system",
-            "content":    f"HITL approval granted: {state.get('approval_reason')}",
+            "content":    f"HITL {decision} by {decided_by}: {reason}",
             "agent_name": "hitl",
             "timestamp":  datetime.now(timezone.utc),
         }],

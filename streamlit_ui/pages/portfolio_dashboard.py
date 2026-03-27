@@ -32,6 +32,7 @@ litellm.set_verbose = False
 
 import asyncio
 import threading
+from datetime import datetime
 import requests
 import streamlit as st
 import pandas as pd
@@ -57,6 +58,92 @@ st.set_page_config(
 )
 apply_page_theme()
 page_header("Portfolio Dashboard","")
+
+# ── HITL Approval Banner ───────────────────────────────────────────────────────
+
+def _hitl_redis():
+    import json as _json, os
+    import redis as _redis
+    return _redis.from_url(
+        os.environ.get("REDIS_URL", "redis://localhost:6379"),
+        decode_responses=True,
+        socket_connect_timeout=2,
+        socket_timeout=2,
+    ), _json
+
+
+def _render_hitl_banner() -> None:
+    """
+    Scan Redis for pending HITL approvals and render an approval banner
+    with Approve / Reject buttons.  Auto-refreshes every 5 s while pending.
+    """
+    import time
+    try:
+        r, _json = _hitl_redis()
+        pending_keys = list(r.scan_iter(match="hitl:pending:*"))
+    except Exception:
+        return  # Redis unreachable — skip silently
+
+    if not pending_keys:
+        return
+
+    for key in pending_keys:
+        raw = r.get(key)
+        if not raw:
+            continue
+        data       = _json.loads(raw)
+        company_id = data.get("company_id", key.split(":")[-1])
+        reason     = data.get("reason", "Score outside normal range")
+        ts         = data.get("timestamp", "")[:19].replace("T", " ")
+
+        st.markdown(f"""
+            <div style="
+                background: linear-gradient(135deg,
+                    rgba(234,179,8,0.12) 0%, rgba(239,68,68,0.12) 100%);
+                border: 1.5px solid rgba(234,179,8,0.45);
+                border-radius: 16px; padding: 1.25rem 1.5rem; margin-bottom: 1rem;">
+                <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.6rem;">
+                    <span style="font-size:1.4rem;">⚠️</span>
+                    <span style="color:#eab308; font-size:1.05rem; font-weight:800;
+                                 letter-spacing:-0.3px;">
+                        HITL Approval Required — {company_id}
+                    </span>
+                    <span style="color:#64748b; font-size:0.78rem; margin-left:auto;">{ts} UTC</span>
+                </div>
+                <p style="color:#cbd5e1; margin:0; font-size:0.88rem; line-height:1.6;">
+                    <strong style="color:#f1f5f9;">Reason:</strong> {reason}
+                </p>
+            </div>
+        """, unsafe_allow_html=True)
+
+        col_approve, col_reject, _ = st.columns([1, 1, 5])
+        with col_approve:
+            if st.button("✅ Approve", key=f"hitl_approve_{company_id}",
+                         type="primary", use_container_width=True):
+                r.setex(f"hitl:decision:{company_id}", 360, _json.dumps({
+                    "decision":   "approved",
+                    "decided_by": "human_ui",
+                    "decided_at": datetime.now().isoformat(),
+                }))
+                r.delete(key)
+                st.rerun()
+        with col_reject:
+            if st.button("❌ Reject", key=f"hitl_reject_{company_id}",
+                         use_container_width=True):
+                r.setex(f"hitl:decision:{company_id}", 360, _json.dumps({
+                    "decision":   "rejected",
+                    "decided_by": "human_ui",
+                    "decided_at": datetime.now().isoformat(),
+                }))
+                r.delete(key)
+                st.rerun()
+
+    # Auto-refresh every 5 s so the banner appears/disappears without a manual reload
+    time.sleep(5)
+    st.rerun()
+
+
+_render_hitl_banner()
 
 # ── Known tickers ─────────────────────────────────────────────────────────────
 @st.cache_data(ttl=600, show_spinner=False)
@@ -242,14 +329,17 @@ def render_agentic_panel(ticker: str) -> None:
     completed = (result.get("completed_at") or "")[:19]
     st.success(f"✅ Assessment complete — {completed}")
 
-    # HITL warning
+    # HITL status (approve/reject is handled by the banner at the top of the page)
     if result.get("requires_approval"):
         reason     = result.get("approval_reason") or "Score outside normal range"
         status_val = result.get("approval_status") or "pending"
-        st.warning(
-            f"⚠️ **Human-in-the-Loop triggered**\n\n"
-            f"Reason: {reason}\n\nApproval status: `{status_val}`"
-        )
+        approved_by = result.get("approved_by", "")
+        if status_val == "approved":
+            st.success(f"✅ **HITL approved** by `{approved_by}` — {reason}")
+        elif status_val == "rejected":
+            st.error(f"❌ **HITL rejected** by `{approved_by}` — {reason}")
+        else:
+            st.warning(f"⏳ **HITL pending** — check the approval banner above. Reason: {reason}")
 
     # Score metrics
     scoring = result.get("scoring_result") or {}

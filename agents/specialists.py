@@ -24,7 +24,7 @@ get_client = _mcp_server.get_client
 
 logger = structlog.get_logger()
 
-_HITL_HIGH = 85.0
+_HITL_HIGH = 60.0   # TEMP: lowered from 85.0 to trigger NVDA (score=63.56)
 _HITL_LOW  = 40.0
 
 _ALL_DIMENSIONS = [
