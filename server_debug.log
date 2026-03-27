@@ -1,0 +1,9 @@
+INFO:     Will watch for changes in these directories: ['D:\\Work\\SEMESTER_3\\BIG_DATA\\Case Study\\case study BD\\Case Study 5\\Case Study 5']
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [33988] using WatchFiles
+2026-03-27 14:47:45 [info     ] S3 client initialized for Glassdoor data bucket=pe-orgair-documents
+'(ReadTimeoutError("HTTPSConnectionPool(host='huggingface.co', port=443): Read timed out. (read timeout=10)"), '(Request ID: 5e32ce35-2cc9-41ce-8a0d-db5400f2ec9c)')' thrown while requesting HEAD https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/config.json
+Retrying in 1s [Retry 1/5].
+INFO:     Started server process [54376]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.

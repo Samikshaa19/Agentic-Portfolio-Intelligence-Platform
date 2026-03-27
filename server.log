@@ -1,0 +1,13 @@
+INFO:     Will watch for changes in these directories: ['D:\\Work\\SEMESTER_3\\BIG_DATA\\Case Study\\case study BD\\Case Study 5\\Case Study 5']
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [31472] using WatchFiles
+2026-03-27 14:45:53 [info     ] S3 client initialized for Glassdoor data bucket=pe-orgair-documents
+'(ReadTimeoutError("HTTPSConnectionPool(host='huggingface.co', port=443): Read timed out. (read timeout=10)"), '(Request ID: a7d46f1a-23a1-451b-b718-646a49a38958)')' thrown while requesting HEAD https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/config_sentence_transformers.json
+Retrying in 1s [Retry 1/5].
+'(ReadTimeoutError("HTTPSConnectionPool(host='huggingface.co', port=443): Read timed out. (read timeout=10)"), '(Request ID: e8e7ee20-cb74-46d3-8f8d-5844b563d777)')' thrown while requesting HEAD https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer_config.json
+Retrying in 1s [Retry 1/5].
+INFO:     Started server process [37140]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  WatchFiles detected changes in 'exercises\agentic_due_diligence.py'. Reloading...
+ 

@@ -73,6 +73,7 @@ async def run_due_diligence(
             result["completed_at"]               — timestamp when done
             result["messages"]                   — full audit trail
     """
+    print(f"DEBUG: About to call record_workflow_started for {assessment_type}")
     logger.info(
         "workflow_starting",
         company_id=company_id,
@@ -80,6 +81,7 @@ async def run_due_diligence(
         action="calling_record_workflow_started",
     )
     record_workflow_started(assessment_type)
+    print(f"DEBUG: record_workflow_started completed for {assessment_type}")
     logger.info("workflow_metric_started_recorded", assessment_type=assessment_type)
 
     try:
