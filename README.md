@@ -370,11 +370,7 @@ await service.get_dimension_scores("NVDA")
 
 Computes portfolio-level AI readiness — a fund-wide composite of individual company Org-AI-R scores, weighted by portfolio allocation, with concentration risk metrics.
 
-Accessible via the `get_portfolio_summary` MCP tool or directly:
-
-```
-GET /api/v1/fund-air/{fund_id}
-```
+Accessible via the `get_portfolio_summary` MCP tool
 
 ---
 
